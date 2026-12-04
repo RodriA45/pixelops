@@ -70,6 +70,11 @@ function initSolidTiles(): void {
   SOLID_TILES.add(tileKey(19, 2));
   SOLID_TILES.add(tileKey(20, 2));
 
+  // Printer cabinet (cols 13..14) and water cooler (col 16) against the back wall
+  SOLID_TILES.add(tileKey(13, 2));
+  SOLID_TILES.add(tileKey(14, 2));
+  SOLID_TILES.add(tileKey(16, 2));
+
   // 6 Desks (each 2 tiles wide)
   for (const desk of DESK_SLOTS) {
     for (let dx = 0; dx < desk.deskWidth; dx++) {

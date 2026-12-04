@@ -5,7 +5,7 @@ import { UserPlus, X } from 'lucide-react';
 import type { AgentConfig, AvatarId, DeskSlot, Locale, OfficeConfig } from '@/lib/types';
 import { t } from '@/lib/i18n';
 import { AVATAR_IDS, createNewAgentConfig } from '@/lib/templates';
-import { AVATAR_PALETTES } from '@/lib/canvas/sprites';
+import { AgentAvatar } from '@/components/AgentAvatar';
 
 interface HireAgentModalProps {
   open: boolean;
@@ -54,62 +54,64 @@ export function HireAgentModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
-          <div className="flex items-center gap-2 text-sm font-bold text-white">
-            <UserPlus className="h-4 w-4 text-amber-400" />
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F1A17]/55 p-4 backdrop-blur-[2px]">
+      <div className="studio-frame w-full max-w-md overflow-hidden">
+        <div className="flex items-center justify-between border-b-2 border-[#2A211B] bg-[#EDE5D4] px-5 py-3.5">
+          <div className="flex items-center gap-2 text-sm font-extrabold text-[#1F1A17]">
+            <UserPlus className="h-4 w-4 text-[#E0532F]" />
             <span>{t(locale, 'hire.title')}</span>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+            className="studio-btn-flat bg-[#FBF8F1] p-1 text-[#1F1A17] hover:bg-[#F5EFE2]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {!draft ? (
-          <div className="p-5 text-xs text-slate-300">{t(locale, 'hire.officeFull')}</div>
+          <div className="p-5 text-xs font-medium text-[#5C5044]">
+            {t(locale, 'hire.officeFull')}
+          </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-3.5 p-5 text-xs">
-            <p className="text-slate-400">{t(locale, 'hire.subtitle')}</p>
+            <p className="text-[#6B5F52]">{t(locale, 'hire.subtitle')}</p>
 
             <div className="grid grid-cols-2 gap-2.5">
               <label className="space-y-1">
-                <span className="text-slate-300">{t(locale, 'config.agentName')}</span>
+                <span className="font-bold text-[#1F1A17]">{t(locale, 'config.agentName')}</span>
                 <input
                   type="text"
                   required
                   maxLength={60}
                   value={draft.name}
                   onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                  className="w-full border-2 border-[#2A211B] bg-[#FFFFFF] px-3 py-2 text-[#1F1A17]"
                 />
               </label>
               <label className="space-y-1">
-                <span className="text-slate-300">{t(locale, 'config.agentRole')}</span>
+                <span className="font-bold text-[#1F1A17]">{t(locale, 'config.agentRole')}</span>
                 <input
                   type="text"
                   required
                   maxLength={60}
                   value={draft.role}
                   onChange={(e) => setDraft({ ...draft, role: e.target.value })}
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                  className="w-full border-2 border-[#2A211B] bg-[#FFFFFF] px-3 py-2 text-[#1F1A17]"
                 />
               </label>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <label className="space-y-1">
-                <span className="text-slate-300">{t(locale, 'hire.deskSlot')}</span>
+                <span className="font-bold text-[#1F1A17]">{t(locale, 'hire.deskSlot')}</span>
                 <select
                   value={draft.deskSlot}
                   onChange={(e) =>
                     setDraft({ ...draft, deskSlot: Number(e.target.value) as DeskSlot })
                   }
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                  className="w-full border-2 border-[#2A211B] bg-[#FFFFFF] px-3 py-2 font-semibold text-[#1F1A17]"
                 >
                   {freeSlots.map((slot) => (
                     <option key={slot} value={slot}>
@@ -120,55 +122,60 @@ export function HireAgentModal({
               </label>
 
               <div className="space-y-1">
-                <span className="text-slate-300">{t(locale, 'config.avatar')}</span>
+                <span className="font-bold text-[#1F1A17]">{t(locale, 'config.avatar')}</span>
                 <div className="flex flex-wrap gap-1.5 pt-0.5">
                   {AVATAR_IDS.map((id: AvatarId) => (
                     <button
                       key={id}
                       type="button"
                       onClick={() => setDraft({ ...draft, avatarId: id })}
-                      className={`h-7 w-7 rounded-lg border-2 ${
-                        draft.avatarId === id ? 'border-amber-400' : 'border-slate-700'
+                      className={`border-2 p-0.5 ${
+                        draft.avatarId === id
+                          ? 'border-[#E0532F] bg-[#FFF6D8] shadow-[2px_2px_0_#2A211B]'
+                          : 'border-[#D7CCB8] bg-[#F5EFE2] hover:border-[#2A211B]'
                       }`}
-                      style={{ backgroundColor: AVATAR_PALETTES[id].shirt }}
-                    />
+                    >
+                      <AgentAvatar avatarId={id} size={24} />
+                    </button>
                   ))}
                 </div>
               </div>
             </div>
 
             <label className="block space-y-1">
-              <span className="text-slate-300">{t(locale, 'config.systemPrompt')}</span>
+              <span className="font-bold text-[#1F1A17]">{t(locale, 'config.systemPrompt')}</span>
               <textarea
                 rows={4}
                 required
                 value={draft.systemPrompt}
                 onChange={(e) => setDraft({ ...draft, systemPrompt: e.target.value })}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 text-white"
+                className="w-full border-2 border-[#2A211B] bg-[#FFFFFF] p-2.5 text-[#1F1A17]"
               />
             </label>
 
-            <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-800 bg-slate-950/60 p-2.5">
+            <label className="flex cursor-pointer items-center gap-2 border border-[#D7CCB8] bg-[#F5EFE2] p-2.5">
               <input
                 type="checkbox"
                 checked={draft.requireApproval}
                 onChange={(e) => setDraft({ ...draft, requireApproval: e.target.checked })}
-                className="h-4 w-4 accent-amber-400"
+                className="h-4 w-4 accent-[#E0532F]"
               />
-              <span className="text-slate-200">{t(locale, 'config.requireApproval')}</span>
+              <span className="font-medium text-[#1F1A17]">
+                {t(locale, 'config.requireApproval')}
+              </span>
             </label>
 
             <div className="flex justify-end gap-2 pt-1">
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-xl border border-slate-700 px-3.5 py-2 text-slate-300 hover:bg-slate-800"
+                className="studio-btn-flat bg-[#F5EFE2] px-3.5 py-2 font-semibold text-[#1F1A17] hover:bg-[#EDE5D4]"
               >
                 {t(locale, 'common.cancel')}
               </button>
               <button
                 type="submit"
-                className="rounded-xl bg-amber-400 px-4 py-2 font-bold text-slate-950 hover:bg-amber-300"
+                className="studio-btn bg-[#E0532F] px-4 py-2 font-bold text-[#FBF8F1] hover:bg-[#C84322]"
               >
                 {t(locale, 'hire.submit')}
               </button>

@@ -96,6 +96,7 @@ export default function HomePage() {
 
     const savedLoc = loadSavedLocale(local);
     setLocale(savedLoc);
+    document.documentElement.lang = savedLoc;
 
     const repo = new LocalStorageRepository(local, savedLoc);
     repoRef.current = repo;
@@ -174,6 +175,7 @@ export default function HomePage() {
   const handleLocaleChange = (nextLocale: Locale) => {
     if (nextLocale === locale) return;
     setLocale(nextLocale);
+    document.documentElement.lang = nextLocale;
     saveLocale(getSafeBrowserStorage('local'), nextLocale);
 
     // Localize built-in templates if their names match the previous seeded names
@@ -450,7 +452,7 @@ export default function HomePage() {
   if (!activeOffice) return null;
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#0b1120] text-slate-100">
+    <div className="flex min-h-screen w-full flex-col overflow-x-hidden text-[#1F1A17]">
       <TopBar
         locale={locale}
         offices={offices}
@@ -472,21 +474,21 @@ export default function HomePage() {
 
       {/* Toast Notification Banner */}
       {toast && (
-        <div className="mx-auto mt-2.5 w-full max-w-[1600px] px-3 sm:px-4">
+        <div className="mx-auto mt-3 w-full max-w-[1480px] px-3 sm:px-5">
           <div
-            className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs shadow-lg ${
+            className={`flex flex-wrap items-center justify-between gap-2 border-2 border-[#2A211B] px-3.5 py-2.5 text-xs font-semibold shadow-[3px_3px_0_#2A211B] ${
               toast.kind === 'error'
-                ? 'border-rose-500/40 bg-rose-500/15 text-rose-100'
+                ? 'bg-[#FCE8E6] text-[#7B1E14]'
                 : toast.kind === 'success'
-                  ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-100'
-                  : 'border-sky-500/40 bg-sky-500/15 text-sky-100'
+                  ? 'bg-[#E6F4EC] text-[#1E5635]'
+                  : 'bg-[#E8F1FA] text-[#244A7C]'
             }`}
           >
             <div className="flex items-center gap-2">
               {toast.kind === 'error' ? (
-                <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+                <AlertCircle className="h-4 w-4 shrink-0 text-[#C0392B]" />
               ) : (
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#2E7D4F]" />
               )}
               <span>{toast.message}</span>
             </div>
@@ -498,7 +500,7 @@ export default function HomePage() {
                     toast.action?.onClick();
                     setToast(null);
                   }}
-                  className="inline-flex items-center gap-1 rounded-lg bg-amber-400 px-2.5 py-1 font-bold text-slate-950 hover:bg-amber-300"
+                  className="studio-btn inline-flex items-center gap-1 bg-[#E0532F] px-2.5 py-1 font-bold text-[#FBF8F1] hover:bg-[#C84322]"
                 >
                   <KeyRound className="h-3.5 w-3.5" />
                   <span>{toast.action.label}</span>
@@ -507,7 +509,7 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => setToast(null)}
-                className="rounded p-1 hover:bg-white/10"
+                className="p-1 hover:bg-[#2A211B]/10"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -517,8 +519,8 @@ export default function HomePage() {
       )}
 
       {/* Main Responsive Split Workspace */}
-      <main className="mx-auto grid w-full max-w-[1600px] flex-1 grid-cols-1 gap-4 p-3 sm:p-4 lg:grid-cols-12">
-        <section className="lg:col-span-7 xl:col-span-7">
+      <main className="mx-auto grid w-full max-w-[1480px] flex-1 grid-cols-1 gap-4 p-3 sm:p-5 lg:grid-cols-12">
+        <section className="min-w-0 lg:col-span-7 xl:col-span-7">
           <OfficeCanvas
             office={activeOffice}
             locale={locale}
@@ -547,7 +549,7 @@ export default function HomePage() {
           />
         </section>
 
-        <section className="lg:col-span-5 xl:col-span-5">
+        <section className="min-w-0 lg:col-span-5 xl:col-span-5">
           <InspectorPanel
             office={activeOffice}
             locale={locale}

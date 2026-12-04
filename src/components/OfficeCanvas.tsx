@@ -14,7 +14,8 @@ import { t, type I18nKey } from '@/lib/i18n';
 import { OfficeCanvasEngine } from '@/lib/canvas/engine';
 import type { CanvasHitTarget } from '@/lib/canvas/office-map';
 import type { EventBus } from '@/lib/orchestrator';
-import { AVATAR_PALETTES } from '@/lib/canvas/sprites';
+import { setCanvasFonts } from '@/lib/canvas/sprites';
+import { AgentAvatar } from '@/components/AgentAvatar';
 
 interface OfficeCanvasProps {
   office: OfficeConfig;
@@ -59,6 +60,11 @@ export function OfficeCanvas({
   onSelectEmptyDeskRef.current = onSelectEmptyDesk;
 
   useEffect(() => {
+    const styles = getComputedStyle(document.documentElement);
+    const monoFont = styles.getPropertyValue('--font-mono');
+    const pixelFont = styles.getPropertyValue('--font-pixel');
+    setCanvasFonts(monoFont, pixelFont);
+
     const engine = new OfficeCanvasEngine({
       onSelectAgent: (id) => onSelectAgentRef.current(id),
       onSelectEmptyDesk: (slot) => onSelectEmptyDeskRef.current(slot),
@@ -97,7 +103,8 @@ export function OfficeCanvas({
 
   useEffect(() => {
     const missionLabel = run?.prompt || t(locale, 'canvas.whiteboardIdle');
-    engineRef.current?.setLabels(missionLabel, t(locale, 'canvas.coffeeZone'));
+    const boardTitle = locale === 'es' ? 'MISIÓN' : 'MISSION';
+    engineRef.current?.setLabels(missionLabel, boardTitle);
   }, [run?.prompt, locale]);
 
   const sortedAgents = [...office.agents].sort((a, b) => a.order - b.order);
@@ -121,6 +128,19 @@ export function OfficeCanvas({
     ? office.agents.find((a) => a.id === hoveredAgentId) ?? null
     : null;
 
+  const clampedTooltipPos = hoverInfo
+    ? {
+        left: Math.min(
+          hoverInfo.x + 14,
+          typeof window !== 'undefined' ? window.innerWidth - 220 : hoverInfo.x + 14
+        ),
+        top: Math.min(
+          hoverInfo.y + 14,
+          typeof window !== 'undefined' ? window.innerHeight - 64 : hoverInfo.y + 14
+        ),
+      }
+    : null;
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!isBusy) {
@@ -129,15 +149,23 @@ export function OfficeCanvas({
   };
 
   return (
-    <div className="flex h-full flex-col gap-3">
-      {/* Pixel-Art Canvas Frame */}
-      <div className="relative overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 shadow-xl">
-        <div className="flex items-center justify-between border-b border-slate-800/90 bg-slate-900/90 px-3 py-2 text-xs">
-          <div className="flex items-center gap-2 truncate">
-            <span className="inline-block h-2 w-2 rounded-full bg-emerald-400" />
-            <span className="font-semibold text-slate-100 truncate">{office.name}</span>
-            <span className="hidden text-slate-400 sm:inline">• {office.description}</span>
+    <div className="flex min-w-0 flex-col gap-3.5">
+      {/* Framed Indie-Studio Pixel Window */}
+      <div className="studio-frame overflow-hidden">
+        {/* Window Title Bar */}
+        <div className="flex items-center justify-between gap-2 border-b-2 border-[#2A211B] bg-[#EDE5D4] px-3 py-2 text-xs">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="hidden items-center gap-1 sm:flex" aria-hidden="true">
+              <span className="h-2.5 w-2.5 border border-[#2A211B] bg-[#E0532F]" />
+              <span className="h-2.5 w-2.5 border border-[#2A211B] bg-[#E6B33A]" />
+              <span className="h-2.5 w-2.5 border border-[#2A211B] bg-[#4E8F48]" />
+            </div>
+            <span className="truncate font-bold text-[#1F1A17]">{office.name}</span>
+            <span className="hidden truncate text-[#6B5F52] md:inline">
+              — {office.description}
+            </span>
           </div>
+
           {canHire && (
             <button
               type="button"
@@ -146,40 +174,41 @@ export function OfficeCanvas({
                 const free = ([0, 1, 2, 3, 4, 5] as DeskSlot[]).find((s) => !used.has(s));
                 if (free !== undefined) onSelectEmptyDesk(free);
               }}
-              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-300 transition hover:bg-amber-500/20"
+              className="studio-btn inline-flex shrink-0 items-center gap-1.5 bg-[#FBF8F1] px-2.5 py-1 text-[11px] font-bold text-[#1F1A17] hover:bg-[#FFF6D8]"
             >
-              <UserPlus className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{t(locale, 'topbar.hireAgent')}</span>
-              <span className="sm:hidden">+</span>
+              <UserPlus className="h-3.5 w-3.5 text-[#E0532F]" />
+              <span>{t(locale, 'topbar.hireAgent')}</span>
             </button>
           )}
         </div>
 
-        <div className="relative w-full bg-[#1e2433]">
+        {/* Pixel-Art Office Stage */}
+        <div className="relative w-full bg-[#4A3C31]">
           <canvas
             ref={canvasRef}
-            className="pixelated block aspect-[3/2] w-full max-h-[46vh] object-contain sm:max-h-[56vh] lg:max-h-[62vh]"
+            className="pixelated mx-auto block aspect-[3/2] w-full object-contain"
           />
 
           {/* Floating Tooltip */}
-          {hoverInfo?.target && (
+          {hoverInfo?.target && clampedTooltipPos && (
             <div
-              className="pointer-events-none fixed z-40 rounded-lg border border-slate-700 bg-slate-900/95 px-2.5 py-1.5 text-xs shadow-lg"
-              style={{ left: hoverInfo.x + 12, top: hoverInfo.y + 12 }}
+              className="studio-frame-sm pointer-events-none fixed z-40 max-w-[210px] px-2.5 py-1.5 text-xs"
+              style={{ left: clampedTooltipPos.left, top: clampedTooltipPos.top }}
             >
               {hoveredAgent ? (
                 <div>
-                  <div className="font-semibold text-white">
-                    {hoveredAgent.name} — {hoveredAgent.role}
+                  <div className="font-bold text-[#1F1A17]">
+                    {hoveredAgent.name}{' '}
+                    <span className="font-normal text-[#6B5F52]">· {hoveredAgent.role}</span>
                   </div>
-                  <div className="text-[11px] text-slate-300">
-                    {t(locale, `status.${getStepStatusForAgent(hoveredAgent)}` as I18nKey)} •{' '}
+                  <div className="mt-0.5 font-mono text-[10px] text-[#6B5F52]">
+                    {t(locale, `status.${getStepStatusForAgent(hoveredAgent)}` as I18nKey)} ·{' '}
                     {t(locale, 'canvas.clickToInspect')}
                   </div>
                 </div>
               ) : hoverInfo.target.type === 'empty_desk' ? (
-                <div className="font-medium text-amber-300">
-                  {t(locale, 'common.desk')} {hoverInfo.target.deskSlot + 1} •{' '}
+                <div className="font-semibold text-[#E0532F]">
+                  {t(locale, 'common.desk')} {hoverInfo.target.deskSlot + 1} ·{' '}
                   {t(locale, 'canvas.emptyDesk')}
                 </div>
               ) : null}
@@ -187,44 +216,46 @@ export function OfficeCanvas({
           )}
         </div>
 
-        {/* Quick Agent Roster Strip (great for mobile thumbs & pipeline overview) */}
-        <div className="flex items-center gap-1.5 overflow-x-auto border-t border-slate-800/90 bg-slate-900/75 px-3 py-2">
+        {/* Agent Pipeline Roster Strip (with real pixel portraits!) */}
+        <div className="flex items-center gap-1.5 overflow-x-auto border-t-2 border-[#2A211B] bg-[#F5EFE2] px-3 py-2">
           {sortedAgents.map((agent, idx) => {
             const st = getStepStatusForAgent(agent);
             const selected = agent.id === selectedAgentId;
-            const palette = AVATAR_PALETTES[agent.avatarId] ?? AVATAR_PALETTES.cobalt;
             const dotColor =
               st === 'working'
-                ? 'bg-sky-400 animate-pulse'
+                ? 'bg-[#3E6FB0] animate-pulse'
                 : st === 'waiting_approval'
-                  ? 'bg-amber-400 animate-bounce'
+                  ? 'bg-[#D9962B] animate-bounce'
                   : st === 'completed'
-                    ? 'bg-emerald-400'
+                    ? 'bg-[#2E7D4F]'
                     : st === 'error'
-                      ? 'bg-rose-500'
-                      : 'bg-slate-600';
+                      ? 'bg-[#C0392B]'
+                      : 'bg-[#C7BCA8]';
 
             return (
               <React.Fragment key={agent.id}>
                 <button
                   type="button"
                   onClick={() => onSelectAgent(agent.id)}
-                  className={`inline-flex shrink-0 items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs transition ${
+                  className={`inline-flex shrink-0 items-center gap-2 border-2 px-2 py-1 text-xs transition ${
                     selected
-                      ? 'border-amber-400/70 bg-amber-500/15 text-white'
-                      : 'border-slate-700/70 bg-slate-800/70 text-slate-300 hover:border-slate-600 hover:text-white'
+                      ? 'border-[#2A211B] bg-[#FFF6D8] text-[#1F1A17] shadow-[2px_2px_0_#2A211B]'
+                      : 'border-[#D7CCB8] bg-[#FBF8F1] text-[#3B332C] hover:border-[#2A211B]'
                   }`}
                 >
-                  <span
-                    className="h-2.5 w-2.5 rounded-sm border border-white/20"
-                    style={{ backgroundColor: palette.shirt }}
+                  <AgentAvatar
+                    avatarId={agent.avatarId}
+                    size={22}
+                    className="border border-[#2A211B]/30 bg-[#EDE5D4]"
                   />
-                  <span className="font-medium">{agent.name}</span>
-                  <span className="hidden text-[11px] text-slate-400 sm:inline">({agent.role})</span>
-                  <span className={`h-2 w-2 rounded-full ${dotColor}`} />
+                  <span className="font-bold">{agent.name}</span>
+                  <span className="hidden text-[11px] text-[#6B5F52] sm:inline">
+                    {agent.role}
+                  </span>
+                  <span className={`h-2 w-2 rounded-full border border-[#2A211B]/40 ${dotColor}`} />
                 </button>
                 {idx < sortedAgents.length - 1 && (
-                  <span className="shrink-0 text-xs text-slate-600">→</span>
+                  <span className="shrink-0 font-mono text-xs font-bold text-[#A59886]">→</span>
                 )}
               </React.Fragment>
             );
@@ -232,32 +263,29 @@ export function OfficeCanvas({
         </div>
       </div>
 
-      {/* Mission Launch Bar */}
-      <form
-        onSubmit={handleSubmit}
-        className="rounded-2xl border border-slate-800 bg-slate-900/90 p-3 shadow-lg"
-      >
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-          <div className="flex-1">
+      {/* Mission Composer Bar */}
+      <form onSubmit={handleSubmit} className="studio-frame p-3">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end">
+          <div className="min-w-0 flex-1">
             <textarea
               value={missionPrompt}
               onChange={(e) => onMissionPromptChange(e.target.value)}
               placeholder={t(locale, 'canvas.missionPlaceholder')}
               rows={2}
               disabled={isBusy}
-              className="w-full resize-none rounded-xl border border-slate-700/80 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-amber-400/70 focus:outline-none disabled:opacity-60"
+              className="w-full resize-none border-2 border-[#2A211B] bg-[#F5EFE2] px-3 py-2 text-sm leading-snug text-[#1F1A17] placeholder-[#8C7E6D] focus:bg-[#FFFFFF] focus:outline-none disabled:opacity-60"
             />
           </div>
 
-          <div className="flex shrink-0 items-center justify-end gap-2">
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
             {(office.templateKey === 'dev-squad' || office.templateKey === 'research-studio') && (
               <button
                 type="button"
                 disabled={isBusy}
                 onClick={onUseExamplePrompt}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800/80 px-3 py-2.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700 disabled:opacity-50"
+                className="studio-btn inline-flex flex-1 items-center justify-center gap-1.5 bg-[#F5EFE2] px-3 py-2 text-xs font-bold text-[#1F1A17] hover:bg-[#EDE5D4] disabled:opacity-50 sm:flex-initial"
               >
-                <Sparkles className="h-3.5 w-3.5 text-amber-400" />
+                <Sparkles className="h-3.5 w-3.5 text-[#E0532F]" />
                 <span>{t(locale, 'canvas.useExample')}</span>
               </button>
             )}
@@ -266,7 +294,7 @@ export function OfficeCanvas({
               <button
                 type="button"
                 onClick={onCancel}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-rose-500"
+                className="studio-btn inline-flex flex-1 items-center justify-center gap-1.5 bg-[#C0392B] px-4 py-2 text-xs font-bold text-[#FBF8F1] hover:bg-[#A93226] sm:flex-initial"
               >
                 <Square className="h-3.5 w-3.5 fill-current" />
                 <span>{t(locale, 'canvas.cancel')}</span>
@@ -275,7 +303,7 @@ export function OfficeCanvas({
               <button
                 type="submit"
                 disabled={!missionPrompt.trim()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-bold text-slate-950 transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-50"
+                className="studio-btn inline-flex flex-1 items-center justify-center gap-1.5 bg-[#E0532F] px-4 py-2 text-xs font-bold text-[#FBF8F1] hover:bg-[#C84322] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-initial"
               >
                 <Play className="h-3.5 w-3.5 fill-current" />
                 <span>{t(locale, 'canvas.launch')}</span>

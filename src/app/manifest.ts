@@ -5,11 +5,11 @@ export default function manifest(): MetadataRoute.Manifest {
     name: 'PixelOps — Pixel-Art AI Agent Office',
     short_name: 'PixelOps',
     description:
-      'Interactive 2D pixel-art virtual office where customizable multi-provider AI agents collaborate on coding and research workflows.',
+      'Interactive 2D pixel-art studio where customizable multi-provider AI agents collaborate on coding and research workflows.',
     start_url: '/',
     display: 'standalone',
-    background_color: '#0b1120',
-    theme_color: '#0b1120',
+    background_color: '#F5EFE2',
+    theme_color: '#F5EFE2',
     icons: [],
   };
 }

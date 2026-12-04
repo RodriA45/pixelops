@@ -2,8 +2,6 @@ import type { AgentConfig, AgentStatus, DeskSlot, OfficeEvent } from '@/lib/type
 import {
   DESK_SLOTS,
   LOUNGE_SPOTS,
-  MAP_COLS,
-  MAP_ROWS,
   TILE_SIZE,
   findPathBFS,
   hitTestGrid,
@@ -12,9 +10,14 @@ import {
   type GridPoint,
 } from '@/lib/canvas/office-map';
 import {
+  CANVAS_SCALE,
+  WORLD_HEIGHT,
+  WORLD_WIDTH,
   drawAgentSprite,
+  drawChair,
   drawDesk,
-  drawOfficeBackground,
+  drawOfficeDynamic,
+  drawStaticOffice,
   type Facing,
 } from '@/lib/canvas/sprites';
 
@@ -39,11 +42,12 @@ const WALK_SPEED_TILES_PER_SEC = 5.4;
 export class OfficeCanvasEngine {
   private canvas: HTMLCanvasElement | null = null;
   private ctx: CanvasRenderingContext2D | null = null;
+  private staticLayer: HTMLCanvasElement | null = null;
   private actors = new Map<string, AgentActor>();
   private selectedAgentId: string | null = null;
   private hoveredTarget: CanvasHitTarget = null;
   private missionTitle = 'NO ACTIVE MISSION';
-  private coffeeLabel = 'COFFEE';
+  private boardTitle = 'MISSION';
   private rafId: number | null = null;
   private lastTimestamp = 0;
   private elapsed = 0;
@@ -62,8 +66,20 @@ export class OfficeCanvasEngine {
     this.detach();
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
-    canvas.width = MAP_COLS * TILE_SIZE;
-    canvas.height = MAP_ROWS * TILE_SIZE;
+    canvas.width = WORLD_WIDTH * CANVAS_SCALE;
+    canvas.height = WORLD_HEIGHT * CANVAS_SCALE;
+
+    // Cache static room geometry once at 3x scale for crisp pixel edges
+    const offscreen = document.createElement('canvas');
+    offscreen.width = WORLD_WIDTH * CANVAS_SCALE;
+    offscreen.height = WORLD_HEIGHT * CANVAS_SCALE;
+    const octx = offscreen.getContext('2d');
+    if (octx) {
+      octx.imageSmoothingEnabled = false;
+      octx.scale(CANVAS_SCALE, CANVAS_SCALE);
+      drawStaticOffice(octx);
+    }
+    this.staticLayer = offscreen;
 
     document.addEventListener('visibilitychange', this.boundVisibilityChange);
     canvas.addEventListener('pointermove', this.boundPointerMove);
@@ -84,11 +100,12 @@ export class OfficeCanvasEngine {
     }
     this.canvas = null;
     this.ctx = null;
+    this.staticLayer = null;
   }
 
-  setLabels(missionTitle: string, coffeeLabel: string): void {
+  setLabels(missionTitle: string, boardTitle: string): void {
     this.missionTitle = missionTitle;
-    this.coffeeLabel = coffeeLabel;
+    this.boardTitle = boardTitle;
   }
 
   setSelectedAgent(agentId: string | null): void {
@@ -255,10 +272,24 @@ export class OfficeCanvasEngine {
     }
   }
 
+  private isSeatedAtDesk(actor: AgentActor): boolean {
+    if (actor.path.length > 0) return false;
+    const desk = DESK_SLOTS[actor.config.deskSlot];
+    if (!desk) return false;
+    return (
+      Math.abs(actor.col - desk.chairTile.col) < 0.25 &&
+      Math.abs(actor.row - desk.chairTile.row) < 0.25
+    );
+  }
+
   private update(dt: number): void {
     this.elapsed += dt;
     for (const actor of this.actors.values()) {
-      if (actor.status === 'completed' && actor.completedFlashUntil > 0 && this.elapsed >= actor.completedFlashUntil) {
+      if (
+        actor.status === 'completed' &&
+        actor.completedFlashUntil > 0 &&
+        this.elapsed >= actor.completedFlashUntil
+      ) {
         actor.status = 'idle';
         actor.completedFlashUntil = 0;
       }
@@ -302,46 +333,77 @@ export class OfficeCanvasEngine {
     const ctx = this.ctx;
     if (!ctx) return;
 
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = false;
-    drawOfficeBackground(ctx, this.missionTitle, this.coffeeLabel, this.elapsed);
+
+    if (this.staticLayer) {
+      ctx.drawImage(this.staticLayer, 0, 0);
+    }
+
+    ctx.scale(CANVAS_SCALE, CANVAS_SCALE);
+
+    drawOfficeDynamic(ctx, {
+      missionText: this.missionTitle,
+      boardTitle: this.boardTitle,
+      time: this.elapsed,
+      now: new Date(),
+    });
 
     const occupiedBySlot = new Map<DeskSlot, AgentActor>();
     for (const actor of this.actors.values()) {
       occupiedBySlot.set(actor.config.deskSlot, actor);
     }
 
-    // Draw all 6 desks
+    // Layer 1: Desks and chair seats
     for (const desk of DESK_SLOTS) {
       const occupant = occupiedBySlot.get(desk.slot);
       const isHovered =
         (this.hoveredTarget?.type === 'empty_desk' && this.hoveredTarget.deskSlot === desk.slot) ||
         (this.hoveredTarget?.type === 'agent' && occupant?.config.id === this.hoveredTarget.agentId);
+      const seatedWorking =
+        Boolean(occupant) && occupant!.status === 'working' && this.isSeatedAtDesk(occupant!);
 
       drawDesk(ctx, desk, {
         occupied: Boolean(occupant),
-        monitorActive: occupant?.status === 'working',
+        monitorActive: seatedWorking,
         hovered: isHovered,
-        roleLabel: occupant?.config.role,
         time: this.elapsed,
       });
+      drawChair(ctx, desk, 'base');
     }
 
-    // Depth-sort actors by Y row so front characters cleanly overlap back characters
+    // Layer 2: Depth-sorted characters
     const sortedActors = Array.from(this.actors.values()).sort((a, b) => a.row - b.row);
     for (const actor of sortedActors) {
+      const seated = this.isSeatedAtDesk(actor);
       const cx = (actor.col + 0.5) * TILE_SIZE;
       const cy = (actor.row + 0.5) * TILE_SIZE;
+      const visualStatus: AgentStatus =
+        actor.status === 'working' && !seated ? 'walking_to_desk' : actor.status;
+
       drawAgentSprite(ctx, cx, cy, {
         avatarId: actor.config.avatarId,
         name: actor.config.name,
-        status: actor.status,
+        status: visualStatus,
         facing: actor.facing,
         selected: actor.config.id === this.selectedAgentId,
         hovered:
           this.hoveredTarget?.type === 'agent' && this.hoveredTarget.agentId === actor.config.id,
+        seated,
         time: this.elapsed,
       });
     }
+
+    // Layer 3: Chair backs in front of seated characters
+    for (const desk of DESK_SLOTS) {
+      const occupant = occupiedBySlot.get(desk.slot);
+      if (occupant && this.isSeatedAtDesk(occupant)) {
+        drawChair(ctx, desk, 'back');
+      }
+    }
+
+    ctx.restore();
   }
 
   private clientToGrid(clientX: number, clientY: number): { col: number; row: number } | null {
@@ -373,6 +435,9 @@ export class OfficeCanvasEngine {
 
   private onPointerLeave(): void {
     this.hoveredTarget = null;
+    if (this.canvas) {
+      this.canvas.style.cursor = 'default';
+    }
     this.callbacks.onHoverChange?.(null, 0, 0);
   }
 
