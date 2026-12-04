@@ -7,6 +7,7 @@ import {
   TILE_SIZE,
   findPathBFS,
   hitTestGrid,
+  mapClientPointToGrid,
   type CanvasHitTarget,
   type GridPoint,
 } from '@/lib/canvas/office-map';
@@ -346,13 +347,7 @@ export class OfficeCanvasEngine {
   private clientToGrid(clientX: number, clientY: number): { col: number; row: number } | null {
     if (!this.canvas) return null;
     const rect = this.canvas.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return null;
-    const normX = (clientX - rect.left) / rect.width;
-    const normY = (clientY - rect.top) / rect.height;
-    return {
-      col: normX * MAP_COLS,
-      row: normY * MAP_ROWS,
-    };
+    return mapClientPointToGrid(clientX, clientY, rect);
   }
 
   private computeHit(clientX: number, clientY: number): CanvasHitTarget {

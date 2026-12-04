@@ -90,11 +90,43 @@ export class WorkflowOrchestrator {
   }
 
   loadHistoricalRun(run: WorkflowRun | null): void {
-    if (this.isRunning()) {
+    if (this.run && (this.run.status === 'running' || this.run.status === 'waiting_approval')) {
       this.cancel();
     }
+    this.generation += 1;
+    this.abortController?.abort();
+    this.abortController = null;
+    this.office = null;
+    this.orderedAgents = [];
+    this.runner = null;
+    this.activeStepIndex = -1;
     this.run = run ? structuredClone(run) : null;
     this.notifyRunChange();
+  }
+
+  clearRun(): void {
+    if (this.run && (this.run.status === 'running' || this.run.status === 'waiting_approval')) {
+      this.cancel();
+    }
+    this.generation += 1;
+    this.abortController?.abort();
+    this.abortController = null;
+    this.office = null;
+    this.orderedAgents = [];
+    this.runner = null;
+    this.activeStepIndex = -1;
+    this.run = null;
+    this.notifyRunChange();
+  }
+
+  canRetryCurrentStep(): boolean {
+    return Boolean(
+      this.run?.status === 'error' &&
+        this.office &&
+        this.runner &&
+        this.activeStepIndex >= 0 &&
+        this.orderedAgents[this.activeStepIndex]
+    );
   }
 
   onRunChange(fn: RunChangeListener): () => void {
@@ -202,7 +234,7 @@ export class WorkflowOrchestrator {
   }
 
   async retryCurrentStep(): Promise<void> {
-    if (!this.run || this.run.status !== 'error') return;
+    if (!this.canRetryCurrentStep() || !this.run) return;
     const idx = this.activeStepIndex;
     const step = this.run.steps[idx];
     if (!step) return;
@@ -223,8 +255,15 @@ export class WorkflowOrchestrator {
     this.abortController?.abort();
     this.abortController = null;
 
+    const now = new Date().toISOString();
+    for (const step of this.run.steps) {
+      if (step.status === 'running' || step.status === 'waiting_approval') {
+        step.status = 'cancelled';
+        step.finishedAt = now;
+      }
+    }
     this.run.status = 'cancelled';
-    this.run.finishedAt = new Date().toISOString();
+    this.run.finishedAt = now;
     this.bus.emit({ type: 'run_cancelled', runId: this.run.id });
     this.notifyRunChange();
   }

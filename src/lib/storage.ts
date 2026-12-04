@@ -19,27 +19,29 @@ const deskSlotSchema = z.union([
 ]);
 const avatarIdSchema = z.enum(['cobalt', 'amber', 'emerald', 'rose', 'violet', 'slate']);
 
+const nonBlank = (max: number) => z.string().trim().min(1).max(max);
+
 const agentConfigSchema = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1).max(60),
-  role: z.string().min(1).max(60),
+  id: z.string().trim().min(1),
+  name: nonBlank(60),
+  role: nonBlank(60),
   deskSlot: deskSlotSchema,
   avatarId: avatarIdSchema,
-  systemPrompt: z.string().min(1),
+  systemPrompt: z.string().trim().min(1),
   provider: providerIdSchema.optional(),
-  model: z.string().min(1).optional(),
+  model: z.string().trim().min(1).optional(),
   requireApproval: z.boolean(),
   order: z.number().int().min(0),
 });
 
 const officeConfigSchema = z
   .object({
-    id: z.string().min(1),
-    name: z.string().min(1).max(80),
+    id: z.string().trim().min(1),
+    name: nonBlank(80),
     description: z.string().max(300),
     templateKey: z.enum(['dev-squad', 'research-studio', 'custom']).optional(),
     defaultProvider: providerIdSchema,
-    defaultModel: z.string().min(1),
+    defaultModel: z.string().trim().min(1),
     agents: z.array(agentConfigSchema).min(1).max(6),
     createdAt: z.string().min(1),
     updatedAt: z.string().min(1),
@@ -47,15 +49,24 @@ const officeConfigSchema = z
   .refine(
     (office) => new Set(office.agents.map((a) => a.deskSlot)).size === office.agents.length,
     { message: 'Each agent in an office must occupy a unique deskSlot (0-5).' }
+  )
+  .refine(
+    (office) => new Set(office.agents.map((a) => a.id)).size === office.agents.length,
+    { message: 'Each agent in an office must have a unique id.' }
   );
 
-const officesArraySchema = z.array(officeConfigSchema).min(1);
+const officesArraySchema = z
+  .array(officeConfigSchema)
+  .min(1)
+  .refine((offices) => new Set(offices.map((o) => o.id)).size === offices.length, {
+    message: 'Each office must have a unique id.',
+  });
 
 const stepExecutionSchema = z.object({
   agentId: z.string().min(1),
   agentName: z.string().min(1),
   agentRole: z.string().min(1),
-  status: z.enum(['pending', 'running', 'waiting_approval', 'approved', 'error']),
+  status: z.enum(['pending', 'running', 'waiting_approval', 'approved', 'cancelled', 'error']),
   output: z.string(),
   revisionCount: z.number().int().min(0),
   feedbackHistory: z.array(z.string()),
@@ -84,6 +95,33 @@ const workflowRunSchema = z.object({
 
 const runsArraySchema = z.array(workflowRunSchema);
 
+function normalizeOffice(office: OfficeConfig): OfficeConfig {
+  return {
+    ...office,
+    id: office.id.trim() || `office-${Date.now()}`,
+    name: (office.name.trim() || 'Office').slice(0, 80),
+    description: office.description.slice(0, 300),
+    defaultModel: office.defaultModel.trim() || 'gemini-3.8-flash',
+    agents: office.agents.slice(0, 6).map((a, idx) => ({
+      ...a,
+      id: a.id.trim() || `agent-${Date.now()}-${idx}`,
+      name: (a.name.trim() || `Agent ${idx + 1}`).slice(0, 60),
+      role: (a.role.trim() || 'Specialist').slice(0, 60),
+      systemPrompt: a.systemPrompt.trim() || 'You are a helpful specialist.',
+      model: a.model?.trim() || undefined,
+    })),
+  };
+}
+
+export function getSafeBrowserStorage(kind: 'local' | 'session'): Storage | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return kind === 'local' ? window.localStorage : window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
 export interface OfficeRepository {
   listOffices(): OfficeConfig[];
   saveOffice(office: OfficeConfig): OfficeConfig[];
@@ -109,43 +147,70 @@ export class LocalStorageRepository implements OfficeRepository {
       const raw = this.storage.getItem(OFFICES_STORAGE_KEY);
       if (!raw) {
         const seeded = createSeededOffices(this.initialLocale);
-        this.writeSafe(OFFICES_STORAGE_KEY, JSON.stringify(seeded));
+        this.writeOfficesSafe(seeded);
         return seeded;
       }
-      const parsed = officesArraySchema.safeParse(JSON.parse(raw));
-      if (!parsed.success) {
-        const seeded = createSeededOffices(this.initialLocale);
-        this.writeSafe(OFFICES_STORAGE_KEY, JSON.stringify(seeded));
-        return seeded;
+      const parsedJson = JSON.parse(raw);
+      const strict = officesArraySchema.safeParse(parsedJson);
+      if (strict.success) {
+        return strict.data;
       }
-      return parsed.data;
+      // Salvage individually valid offices instead of wiping everything
+      if (Array.isArray(parsedJson)) {
+        const seenIds = new Set<string>();
+        const salvaged: OfficeConfig[] = [];
+        for (const item of parsedJson) {
+          const single = officeConfigSchema.safeParse(item);
+          if (single.success && !seenIds.has(single.data.id)) {
+            seenIds.add(single.data.id);
+            salvaged.push(single.data);
+          }
+        }
+        if (salvaged.length > 0) {
+          this.writeOfficesSafe(salvaged);
+          return salvaged;
+        }
+      }
+      const seeded = createSeededOffices(this.initialLocale);
+      this.writeOfficesSafe(seeded);
+      return seeded;
     } catch {
       const seeded = createSeededOffices(this.initialLocale);
-      this.writeSafe(OFFICES_STORAGE_KEY, JSON.stringify(seeded));
+      this.writeOfficesSafe(seeded);
       return seeded;
     }
   }
 
   saveOffice(office: OfficeConfig): OfficeConfig[] {
+    const normalized = normalizeOffice(office);
     const current = this.listOffices();
-    const idx = current.findIndex((o) => o.id === office.id);
+    const idx = current.findIndex((o) => o.id === normalized.id);
     const updated =
       idx >= 0
-        ? current.map((o, i) => (i === idx ? office : o))
-        : [...current, office];
-    this.writeSafe(OFFICES_STORAGE_KEY, JSON.stringify(updated));
-    return updated;
+        ? current.map((o, i) => (i === idx ? normalized : o))
+        : [...current, normalized];
+    const validated = officesArraySchema.safeParse(updated);
+    if (!validated.success) {
+      return current;
+    }
+    this.writeOfficesSafe(validated.data);
+    return validated.data;
   }
 
   replaceOffices(offices: OfficeConfig[]): OfficeConfig[] {
-    this.writeSafe(OFFICES_STORAGE_KEY, JSON.stringify(offices));
-    return offices;
+    const normalized = offices.map(normalizeOffice);
+    const validated = officesArraySchema.safeParse(normalized);
+    if (!validated.success) {
+      return this.listOffices();
+    }
+    this.writeOfficesSafe(validated.data);
+    return validated.data;
   }
 
   deleteOffice(officeId: string): OfficeConfig[] {
     const remaining = this.listOffices().filter((o) => o.id !== officeId);
     const next = remaining.length > 0 ? remaining : createSeededOffices(this.initialLocale);
-    this.writeSafe(OFFICES_STORAGE_KEY, JSON.stringify(next));
+    this.writeOfficesSafe(next);
     return next;
   }
 
@@ -155,7 +220,7 @@ export class LocalStorageRepository implements OfficeRepository {
       (o) => o.templateKey !== 'dev-squad' && o.templateKey !== 'research-studio'
     );
     const merged = [...seeded, ...custom];
-    this.writeSafe(OFFICES_STORAGE_KEY, JSON.stringify(merged));
+    this.writeOfficesSafe(merged);
     return merged;
   }
 
@@ -173,8 +238,9 @@ export class LocalStorageRepository implements OfficeRepository {
   }
 
   saveRun(run: WorkflowRun): WorkflowRun[] {
-    const existing = this.listRuns().filter((r) => r.id !== run.id);
-    let next = [run, ...existing].slice(0, MAX_RUNS);
+    const existing = this.listRuns();
+    const deduped = existing.filter((r) => r.id !== run.id);
+    let next = [run, ...deduped].slice(0, MAX_RUNS);
     if (!this.storage) return next;
 
     while (next.length > 0) {
@@ -182,17 +248,38 @@ export class LocalStorageRepository implements OfficeRepository {
         this.storage.setItem(RUNS_STORAGE_KEY, JSON.stringify(next));
         return next;
       } catch {
-        // Trim oldest run if quota exceeded
         next = next.slice(0, next.length - 1);
       }
     }
-    return next;
+    // Could not fit even a single run; keep existing runs consistent with storage
+    return existing;
   }
 
   deleteRun(runId: string): WorkflowRun[] {
     const next = this.listRuns().filter((r) => r.id !== runId);
     this.writeSafe(RUNS_STORAGE_KEY, JSON.stringify(next));
     return next;
+  }
+
+  private writeOfficesSafe(offices: OfficeConfig[]): void {
+    if (!this.storage) return;
+    const payload = JSON.stringify(offices);
+    try {
+      this.storage.setItem(OFFICES_STORAGE_KEY, payload);
+    } catch {
+      // Free space from run history and retry once
+      try {
+        const runs = this.listRuns();
+        if (runs.length > 0) {
+          this.storage.setItem(RUNS_STORAGE_KEY, JSON.stringify(runs.slice(0, Math.floor(runs.length / 2))));
+        } else {
+          this.storage.removeItem(RUNS_STORAGE_KEY);
+        }
+        this.storage.setItem(OFFICES_STORAGE_KEY, payload);
+      } catch {
+        // Ignore if storage is strictly unavailable
+      }
+    }
   }
 
   private writeSafe(key: string, value: string): void {
@@ -254,7 +341,7 @@ export class ApiKeyStore {
     return { keys: {}, remembered: false };
   }
 
-  saveKeys(keys: ProviderKeyMap, rememberInLocalStorage: boolean): void {
+  saveKeys(keys: ProviderKeyMap, rememberInLocalStorage: boolean): ProviderKeyMap {
     const cleaned: ProviderKeyMap = {};
     if (keys.google?.trim()) cleaned.google = keys.google.trim();
     if (keys.openai?.trim()) cleaned.openai = keys.openai.trim();
@@ -273,6 +360,7 @@ export class ApiKeyStore {
     } catch {
       // Ignore storage errors
     }
+    return cleaned;
   }
 
   clearKeys(): void {

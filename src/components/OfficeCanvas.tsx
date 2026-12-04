@@ -105,7 +105,8 @@ export function OfficeCanvas({
   const canHire = office.agents.length < 6;
 
   const getStepStatusForAgent = (agent: AgentConfig) => {
-    const step = run?.steps.find((s) => s.agentId === agent.id);
+    if (!run || run.status === 'cancelled') return 'idle' as const;
+    const step = run.steps.find((s) => s.agentId === agent.id);
     if (!step) return 'idle' as const;
     if (step.status === 'running') return 'working' as const;
     if (step.status === 'waiting_approval') return 'waiting_approval' as const;

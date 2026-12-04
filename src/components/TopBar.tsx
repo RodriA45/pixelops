@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   CopyPlus,
   Download,
@@ -54,6 +54,25 @@ export function TopBar({
 }: TopBarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const menuContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (menuContainerRef.current && !menuContainerRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [menuOpen]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -95,7 +114,7 @@ export function TopBar({
           </select>
 
           {/* Office Actions Dropdown (New/Duplicate/Delete/Export/Import) */}
-          <div className="relative">
+          <div ref={menuContainerRef} className="relative">
             <button
               type="button"
               onClick={() => setMenuOpen((v) => !v)}
@@ -106,9 +125,7 @@ export function TopBar({
             </button>
 
             {menuOpen && (
-              <>
-                <div className="fixed inset-0 z-30" onClick={() => setMenuOpen(false)} />
-                <div className="absolute left-0 z-40 mt-1.5 w-52 overflow-hidden rounded-xl border border-slate-700 bg-slate-900 p-1 text-xs shadow-2xl">
+              <div className="absolute left-0 z-40 mt-1.5 w-52 overflow-hidden rounded-xl border border-slate-700 bg-slate-900 p-1 text-xs shadow-2xl">
                   <button
                     type="button"
                     onClick={() => {
@@ -178,7 +195,6 @@ export function TopBar({
                     </>
                   )}
                 </div>
-              </>
             )}
             <input
               ref={fileInputRef}

@@ -7,6 +7,7 @@ import {
   findPathBFS,
   isWalkable,
   hitTestGrid,
+  mapClientPointToGrid,
 } from '@/lib/canvas/office-map';
 import { createSeededOffices } from '@/lib/templates';
 
@@ -71,5 +72,22 @@ describe('office-map & BFS pathfinding', () => {
       agentPositions
     );
     expect(hitEmptyDesk).toEqual({ type: 'empty_desk', deskSlot: 3 });
+  });
+
+  it('maps client coordinates accurately under object-contain horizontal letterboxing', () => {
+    // 900x400 box holding a 3:2 canvas -> content is 600x400 centered at x=[150..750]
+    const rect = { left: 0, top: 0, width: 900, height: 400 };
+    // Inside left letterbox margin -> null
+    expect(mapClientPointToGrid(50, 200, rect)).toBeNull();
+    // Inside right letterbox margin -> null
+    expect(mapClientPointToGrid(850, 200, rect)).toBeNull();
+    // Exact center of content (450, 200) -> center of 24x16 grid (12, 8)
+    const center = mapClientPointToGrid(450, 200, rect);
+    expect(center?.col).toBeCloseTo(12, 5);
+    expect(center?.row).toBeCloseTo(8, 5);
+    // Left edge of content (150, 0) -> (0, 0)
+    const topLeft = mapClientPointToGrid(150, 0, rect);
+    expect(topLeft?.col).toBeCloseTo(0, 5);
+    expect(topLeft?.row).toBeCloseTo(0, 5);
   });
 });

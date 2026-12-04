@@ -20,6 +20,7 @@ import {
   ApiKeyStore,
   LocalStorageRepository,
   exportOfficesJson,
+  getSafeBrowserStorage,
   loadSavedLocale,
   parseImportedOfficesJson,
   saveLocale,
@@ -90,10 +91,13 @@ export default function HomePage() {
 
   // Hydrate client storage + provider env status on mount
   useEffect(() => {
-    const savedLoc = loadSavedLocale(window.localStorage);
+    const local = getSafeBrowserStorage('local');
+    const session = getSafeBrowserStorage('session');
+
+    const savedLoc = loadSavedLocale(local);
     setLocale(savedLoc);
 
-    const repo = new LocalStorageRepository(window.localStorage, savedLoc);
+    const repo = new LocalStorageRepository(local, savedLoc);
     repoRef.current = repo;
     const loadedOffices = repo.listOffices();
     setOffices(loadedOffices);
@@ -107,7 +111,7 @@ export default function HomePage() {
     }
     setRunsHistory(repo.listRuns());
 
-    const keyStore = new ApiKeyStore(window.sessionStorage, window.localStorage);
+    const keyStore = new ApiKeyStore(session, local);
     keyStoreRef.current = keyStore;
     const loadedKeys = keyStore.loadKeys();
     setKeys(loadedKeys.keys);
@@ -170,7 +174,7 @@ export default function HomePage() {
   const handleLocaleChange = (nextLocale: Locale) => {
     if (nextLocale === locale) return;
     setLocale(nextLocale);
-    saveLocale(window.localStorage, nextLocale);
+    saveLocale(getSafeBrowserStorage('local'), nextLocale);
 
     // Localize built-in templates if their names match the previous seeded names
     const prevSeeded = createSeededOffices(locale);
@@ -222,7 +226,7 @@ export default function HomePage() {
   };
 
   const handleSelectOffice = (officeId: string) => {
-    orchestratorRef.current?.cancel();
+    orchestratorRef.current?.clearRun();
     setActiveOfficeId(officeId);
     const target = offices.find((o) => o.id === officeId);
     if (target) {
@@ -244,12 +248,13 @@ export default function HomePage() {
   };
 
   const handleCreateOffice = () => {
+    orchestratorRef.current?.clearRun();
     const now = new Date().toISOString();
     const id = `office-custom-${Date.now()}`;
     const firstAgent = createNewAgentConfig(0, 0, locale);
     const created: OfficeConfig = {
       id,
-      name: `${t(locale, 'office.defaultNewName')} ${offices.length + 1}`,
+      name: `${t(locale, 'office.defaultNewName')} ${offices.length + 1}`.slice(0, 80),
       description:
         locale === 'es'
           ? 'Oficina personalizada con tus propios agentes.'
@@ -270,11 +275,13 @@ export default function HomePage() {
 
   const handleDuplicateOffice = () => {
     if (!activeOffice) return;
+    orchestratorRef.current?.clearRun();
     const now = new Date().toISOString();
+    const baseName = activeOffice.name.slice(0, 72).trim();
     const copy: OfficeConfig = {
       ...structuredClone(activeOffice),
       id: `office-copy-${Date.now()}`,
-      name: `${activeOffice.name} (Copy)`,
+      name: `${baseName} (Copy)`,
       templateKey: 'custom',
       createdAt: now,
       updatedAt: now,
@@ -287,7 +294,7 @@ export default function HomePage() {
 
   const handleDeleteOffice = () => {
     if (!activeOffice || offices.length <= 1) return;
-    orchestratorRef.current?.cancel();
+    orchestratorRef.current?.clearRun();
     const next = repoRef.current
       ? repoRef.current.deleteOffice(activeOffice.id)
       : offices.filter((o) => o.id !== activeOffice.id);
@@ -299,6 +306,7 @@ export default function HomePage() {
   };
 
   const handleResetTemplates = () => {
+    orchestratorRef.current?.clearRun();
     const next = repoRef.current
       ? repoRef.current.resetTemplates(locale)
       : createSeededOffices(locale);
@@ -327,6 +335,7 @@ export default function HomePage() {
         showToast({ kind: 'error', message: `${t(locale, 'office.importError')} (${parsed.error})` });
         return;
       }
+      orchestratorRef.current?.clearRun();
       const next = repoRef.current ? repoRef.current.replaceOffices(parsed.offices) : parsed.offices;
       setOffices(next);
       setActiveOfficeId(next[0].id);
@@ -427,8 +436,8 @@ export default function HomePage() {
   };
 
   const handleSaveKeys = (nextKeys: ProviderKeyMap, remember: boolean) => {
-    keyStoreRef.current?.saveKeys(nextKeys, remember);
-    setKeys(nextKeys);
+    const cleaned = keyStoreRef.current?.saveKeys(nextKeys, remember) ?? nextKeys;
+    setKeys(cleaned);
     setRememberKeys(remember);
   };
 
@@ -555,6 +564,7 @@ export default function HomePage() {
             onRetryStep={() => {
               void orchestratorRef.current?.retryCurrentStep();
             }}
+            canRetryStep={orchestratorRef.current?.canRetryCurrentStep() ?? false}
             onUpdateAgent={handleUpdateAgent}
             onMoveAgent={handleMoveAgent}
             onRemoveAgent={handleRemoveAgent}

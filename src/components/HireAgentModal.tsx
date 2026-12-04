@@ -82,6 +82,7 @@ export function HireAgentModal({
                 <input
                   type="text"
                   required
+                  maxLength={60}
                   value={draft.name}
                   onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                   className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white"
@@ -92,6 +93,7 @@ export function HireAgentModal({
                 <input
                   type="text"
                   required
+                  maxLength={60}
                   value={draft.role}
                   onChange={(e) => setDraft({ ...draft, role: e.target.value })}
                   className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white"

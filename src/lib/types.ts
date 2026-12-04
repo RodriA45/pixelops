@@ -44,7 +44,7 @@ export interface OfficeConfig {
   updatedAt: string;
 }
 
-export type StepStatus = 'pending' | 'running' | 'waiting_approval' | 'approved' | 'error';
+export type StepStatus = 'pending' | 'running' | 'waiting_approval' | 'approved' | 'cancelled' | 'error';
 
 export interface TokenUsage {
   inputTokens?: number;

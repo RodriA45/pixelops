@@ -8,9 +8,9 @@ import type { ProviderId } from '@/lib/types';
 
 const runRequestSchema = z.object({
   provider: z.enum(['google', 'openai', 'anthropic']),
-  model: z.string().min(1).max(120),
-  systemPrompt: z.string().min(1).max(16_000),
-  userPrompt: z.string().min(1).max(48_000),
+  model: z.string().trim().min(1).max(120),
+  systemPrompt: z.string().trim().min(1).max(16_000),
+  userPrompt: z.string().trim().min(1).max(48_000),
 });
 
 function resolveServerEnvKey(provider: ProviderId): string | undefined {
@@ -45,6 +45,15 @@ function sanitizeErrorMessage(err: unknown, apiKey: string): string {
   const raw = err instanceof Error ? err.message : 'Upstream AI provider error.';
   if (!apiKey) return raw;
   return raw.split(apiKey).join('[REDACTED]');
+}
+
+function getUpstreamErrorStatus(err: unknown): number {
+  const statusCode =
+    typeof err === 'object' && err !== null && 'statusCode' in err
+      ? Number((err as { statusCode?: unknown }).statusCode)
+      : NaN;
+  if (statusCode === 401 || statusCode === 403) return 401;
+  return 502;
 }
 
 export async function POST(req: Request): Promise<Response> {
@@ -92,28 +101,75 @@ export async function POST(req: Request): Promise<Response> {
       system: systemPrompt,
       prompt: userPrompt,
       abortSignal: req.signal,
+      // Suppress default console.error so raw provider errors/keys are never logged
+      onError: () => {},
     });
+
+    const iterator = result.fullStream[Symbol.asyncIterator]();
+    let firstTextDelta: string | null = null;
+    let streamFinishedUpfront = false;
+
+    // Pull until we see either the first text chunk, an upfront error, or stream end
+    while (true) {
+      const next = await iterator.next();
+      if (next.done) {
+        streamFinishedUpfront = true;
+        break;
+      }
+      const part = next.value;
+      if (part.type === 'error') {
+        const message = sanitizeErrorMessage(part.error, apiKey);
+        const status = getUpstreamErrorStatus(part.error);
+        return NextResponse.json({ code: 'PROVIDER_ERROR', message }, { status });
+      }
+      if (part.type === 'text-delta' && part.text) {
+        firstTextDelta = part.text;
+        break;
+      }
+    }
 
     const stream = new ReadableStream<Uint8Array>({
       async start(controller) {
         try {
-          for await (const delta of result.textStream) {
-            if (delta) {
-              controller.enqueue(
-                encoder.encode(`${JSON.stringify({ type: 'delta', text: delta })}\n`)
-              );
+          if (firstTextDelta) {
+            controller.enqueue(
+              encoder.encode(`${JSON.stringify({ type: 'delta', text: firstTextDelta })}\n`)
+            );
+          }
+
+          let streamErrored = false;
+          if (!streamFinishedUpfront) {
+            while (true) {
+              const next = await iterator.next();
+              if (next.done) break;
+              const part = next.value;
+              if (part.type === 'text-delta' && part.text) {
+                controller.enqueue(
+                  encoder.encode(`${JSON.stringify({ type: 'delta', text: part.text })}\n`)
+                );
+              } else if (part.type === 'error') {
+                streamErrored = true;
+                const message = sanitizeErrorMessage(part.error, apiKey);
+                controller.enqueue(
+                  encoder.encode(`${JSON.stringify({ type: 'error', message })}\n`)
+                );
+                break;
+              }
             }
           }
-          const usage = await result.totalUsage;
-          controller.enqueue(
-            encoder.encode(
-              `${JSON.stringify({
-                type: 'usage',
-                inputTokens: usage?.inputTokens,
-                outputTokens: usage?.outputTokens,
-              })}\n`
-            )
-          );
+
+          if (!streamErrored) {
+            const usage = await result.totalUsage;
+            controller.enqueue(
+              encoder.encode(
+                `${JSON.stringify({
+                  type: 'usage',
+                  inputTokens: usage?.inputTokens,
+                  outputTokens: usage?.outputTokens,
+                })}\n`
+              )
+            );
+          }
           controller.close();
         } catch (err) {
           if (req.signal.aborted) {
@@ -138,6 +194,7 @@ export async function POST(req: Request): Promise<Response> {
     });
   } catch (err) {
     const message = sanitizeErrorMessage(err, apiKey);
-    return NextResponse.json({ code: 'PROVIDER_ERROR', message }, { status: 502 });
+    const status = getUpstreamErrorStatus(err);
+    return NextResponse.json({ code: 'PROVIDER_ERROR', message }, { status });
   }
 }

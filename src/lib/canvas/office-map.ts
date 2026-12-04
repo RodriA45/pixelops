@@ -201,3 +201,50 @@ export function hitTestGrid(
 
   return null;
 }
+
+export interface RectLike {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Maps client pointer coordinates to 24x16 grid coordinates, accounting for
+ * CSS `object-contain` horizontal or vertical letterboxing. Returns null
+ * when the pointer lies inside the letterbox margin.
+ */
+export function mapClientPointToGrid(
+  clientX: number,
+  clientY: number,
+  rect: RectLike
+): { col: number; row: number } | null {
+  if (rect.width <= 0 || rect.height <= 0) return null;
+
+  const targetAspect = MAP_COLS / MAP_ROWS;
+  const boxAspect = rect.width / rect.height;
+
+  let contentWidth = rect.width;
+  let contentHeight = rect.height;
+  let offsetX = 0;
+  let offsetY = 0;
+
+  if (boxAspect > targetAspect) {
+    contentWidth = rect.height * targetAspect;
+    offsetX = (rect.width - contentWidth) / 2;
+  } else if (boxAspect < targetAspect) {
+    contentHeight = rect.width / targetAspect;
+    offsetY = (rect.height - contentHeight) / 2;
+  }
+
+  const relX = clientX - rect.left - offsetX;
+  const relY = clientY - rect.top - offsetY;
+  if (relX < 0 || relX > contentWidth || relY < 0 || relY > contentHeight) {
+    return null;
+  }
+
+  return {
+    col: (relX / contentWidth) * MAP_COLS,
+    row: (relY / contentHeight) * MAP_ROWS,
+  };
+}

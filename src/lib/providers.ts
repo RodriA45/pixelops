@@ -39,12 +39,12 @@ export const PROVIDER_CATALOG: Record<ProviderId, ProviderMeta> = {
   anthropic: {
     id: 'anthropic',
     name: 'Anthropic Claude',
-    defaultModel: 'claude-sonnet-4.6',
+    defaultModel: 'claude-sonnet-4-6',
     keyPlaceholder: 'sk-ant-...',
     models: [
-      { id: 'claude-sonnet-4.6', label: 'Claude Sonnet 4.6' },
-      { id: 'claude-sonnet-5.5', label: 'Claude Sonnet 5.5' },
-      { id: 'claude-opus-5.5', label: 'Claude Opus 5.5' },
+      { id: 'claude-sonnet-4-6', label: 'Claude Sonnet 4.6' },
+      { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5' },
+      { id: 'claude-opus-5-5', label: 'Claude Opus 5.5' },
     ],
   },
 };

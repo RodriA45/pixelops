@@ -42,6 +42,7 @@ interface InspectorPanelProps {
   onApprove: () => void;
   onRequestRevision: (feedback: string) => void;
   onRetryStep: () => void;
+  canRetryStep: boolean;
   onUpdateAgent: (agent: AgentConfig) => void;
   onMoveAgent: (agentId: string, direction: 'up' | 'down') => void;
   onRemoveAgent: (agentId: string) => void;
@@ -73,6 +74,7 @@ export function InspectorPanel({
   onApprove,
   onRequestRevision,
   onRetryStep,
+  canRetryStep,
   onUpdateAgent,
   onMoveAgent,
   onRemoveAgent,
@@ -85,11 +87,13 @@ export function InspectorPanel({
   const selectedAgent =
     office.agents.find((a) => a.id === selectedAgentId) ?? sortedAgents[0] ?? null;
 
-  // Local draft state for Config tab
+  // Local draft state for Config tab — only resync when switching selected agent id
   const [draft, setDraft] = useState<AgentConfig | null>(selectedAgent);
+  const selectedId = selectedAgent?.id ?? null;
   useEffect(() => {
     setDraft(selectedAgent ? { ...selectedAgent } : null);
-  }, [selectedAgent]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId, office.id]);
 
   const activeStep = selectedAgent
     ? run?.steps.find((s) => s.agentId === selectedAgent.id)
@@ -263,14 +267,16 @@ export function InspectorPanel({
                       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
                       <div className="flex-1">{activeStep.errorMessage}</div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={onRetryStep}
-                      className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-rose-500"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      <span>{t(locale, 'inspector.retryStep')}</span>
-                    </button>
+                    {canRetryStep && (
+                      <button
+                        type="button"
+                        onClick={onRetryStep}
+                        className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-rose-500"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        <span>{t(locale, 'inspector.retryStep')}</span>
+                      </button>
+                    )}
                   </div>
                 )}
 
@@ -425,6 +431,7 @@ export function InspectorPanel({
                 <span className="text-slate-400">{t(locale, 'config.agentName')}</span>
                 <input
                   type="text"
+                  maxLength={60}
                   value={draft.name}
                   onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                   required
@@ -435,6 +442,7 @@ export function InspectorPanel({
                 <span className="text-slate-400">{t(locale, 'config.agentRole')}</span>
                 <input
                   type="text"
+                  maxLength={60}
                   value={draft.role}
                   onChange={(e) => setDraft({ ...draft, role: e.target.value })}
                   required

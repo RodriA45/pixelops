@@ -40,10 +40,14 @@ function createMemoryStorage(options?: { failAfterBytes?: number }): Storage {
 }
 
 describe('providers & templates', () => {
-  it('exposes curated models for google, openai, and anthropic', () => {
+  it('exposes curated models for google, openai, and anthropic with direct API hyphenated Anthropic IDs', () => {
     expect(PROVIDER_CATALOG.google.models.length).toBeGreaterThanOrEqual(2);
     expect(PROVIDER_CATALOG.openai.models.length).toBeGreaterThanOrEqual(2);
     expect(PROVIDER_CATALOG.anthropic.models.length).toBeGreaterThanOrEqual(2);
+    expect(PROVIDER_CATALOG.anthropic.defaultModel).toBe('claude-sonnet-4-6');
+    for (const m of PROVIDER_CATALOG.anthropic.models) {
+      expect(m.id).not.toContain('.');
+    }
   });
 
   it('seeds dev-squad and research-studio in both es and en with valid unique deskSlots', () => {
@@ -154,6 +158,61 @@ describe('LocalStorageRepository & JSON import/export', () => {
       expect(parsed.offices).toHaveLength(1);
       expect(parsed.offices[0].id).toBe(dev.id);
     }
+
+    // Reject duplicate agent.id, duplicate office.id, and whitespace-only names
+    const dupAgentId = {
+      ...dev,
+      agents: [dev.agents[0], { ...dev.agents[1], id: dev.agents[0].id, deskSlot: 4 as const }],
+    };
+    expect(parseImportedOfficesJson(JSON.stringify([dupAgentId])).ok).toBe(false);
+    expect(parseImportedOfficesJson(JSON.stringify([dev, dev])).ok).toBe(false);
+    const blankName = { ...dev, name: '   ' };
+    expect(parseImportedOfficesJson(JSON.stringify([blankName])).ok).toBe(false);
+  });
+
+  it('salvages valid offices in listOffices() and normalizes oversized names in saveOffice()', () => {
+    const store = createMemoryStorage();
+    const [dev, res] = createSeededOffices('es');
+    const customValid = { ...dev, id: 'custom-keep', name: 'Keep Me' };
+    const corruptedOffice = { ...res, id: 'bad-one', name: 'x'.repeat(200) };
+    store.setItem('pixelops:offices:v1', JSON.stringify([customValid, corruptedOffice]));
+
+    const repo = new LocalStorageRepository(store, 'es');
+    const salvaged = repo.listOffices();
+    expect(salvaged.map((o) => o.id)).toEqual(['custom-keep']);
+
+    // Saving an oversized office/agent name normalizes safely instead of corrupting storage
+    const oversized = {
+      ...customValid,
+      name: 'N'.repeat(120),
+      agents: [{ ...customValid.agents[0], name: 'A'.repeat(90), role: 'R'.repeat(90) }],
+    };
+    repo.saveOffice(oversized);
+    const reloaded = new LocalStorageRepository(store, 'es').listOffices();
+    expect(reloaded[0].id).toBe('custom-keep');
+    expect(reloaded[0].name.length).toBeLessThanOrEqual(80);
+    expect(reloaded[0].agents[0].name.length).toBeLessThanOrEqual(60);
+    expect(reloaded[0].agents[0].role.length).toBeLessThanOrEqual(60);
+  });
+
+  it('trims runs on QuotaExceededError when saving offices', () => {
+    const store = createMemoryStorage({ failAfterBytes: 4500 });
+    const repo = new LocalStorageRepository(store, 'es');
+    const [dev] = createSeededOffices('es');
+    repo.saveOffice(dev);
+    repo.saveRun({
+      id: 'huge-run',
+      officeId: dev.id,
+      officeName: dev.name,
+      mode: 'demo',
+      prompt: 'p'.repeat(200),
+      status: 'completed',
+      steps: [],
+      createdAt: new Date().toISOString(),
+    });
+    const updated = { ...dev, name: 'Updated Name' };
+    const saved = repo.saveOffice(updated);
+    expect(saved.find((o) => o.id === dev.id)?.name).toBe('Updated Name');
   });
 });
 

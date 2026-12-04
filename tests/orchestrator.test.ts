@@ -66,7 +66,36 @@ describe('WorkflowOrchestrator', () => {
     // Simulate a late chunk callback firing after cancel
     lateChunkRef.fn?.('STALE CHUNK');
     expect(orch.getRun()?.status).toBe('cancelled');
+    expect(orch.getRun()?.steps[0].status).toBe('cancelled');
     expect(orch.getRun()?.steps[0].output).toBe(outputAtCancel);
+  });
+
+  it('clearRun() cancels paused waiting_approval runs and detached historical error runs do not retry', async () => {
+    const bus = new EventBus();
+    const orch = new WorkflowOrchestrator(bus, { handoffDelayMs: 0, walkDelayMs: 0 });
+    const [dev] = createSeededOffices('es');
+    const runner = new DemoAgentRunner({ chunkDelayMs: 0 });
+
+    await orch.start(dev, 'Crear cache', runner, 'demo', 'es');
+    expect(orch.getRun()?.status).toBe('waiting_approval');
+    expect(orch.canRetryCurrentStep()).toBe(false);
+
+    // Loading a historical error run cancels paused run and marks retry disabled
+    const historicalError = {
+      ...orch.getRun()!,
+      id: 'hist-err',
+      status: 'error' as const,
+      steps: orch.getRun()!.steps.map((s, i) =>
+        i === 0 ? { ...s, status: 'error' as const, errorMessage: 'Old failure' } : s
+      ),
+    };
+    orch.loadHistoricalRun(historicalError);
+    expect(orch.getRun()?.id).toBe('hist-err');
+    expect(orch.canRetryCurrentStep()).toBe(false);
+
+    // clearRun resets run to null cleanly
+    orch.clearRun();
+    expect(orch.getRun()).toBeNull();
   });
 
   it('handles runner errors and allows single-step retry without losing prior approved steps', async () => {

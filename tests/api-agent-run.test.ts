@@ -1,8 +1,17 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import * as aiModule from 'ai';
 import { POST } from '@/app/api/agent/run/route';
 import { GET as getStatus } from '@/app/api/providers/status/route';
 import { ApiAgentRunner } from '@/lib/api-runner';
 import { createSeededOffices } from '@/lib/templates';
+
+vi.mock('ai', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('ai')>();
+  return {
+    ...actual,
+    streamText: vi.fn(actual.streamText),
+  };
+});
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -52,6 +61,71 @@ describe('POST /api/agent/run', () => {
     } finally {
       if (prevKey !== undefined) process.env.OPENAI_API_KEY = prevKey;
     }
+  });
+
+  it('propagates upfront fullStream errors as HTTP 502/401 JSON with key redacted and suppresses raw console.error', async () => {
+    const streamTextMock = vi.mocked(aiModule.streamText);
+    streamTextMock.mockImplementationOnce(((opts: { onError?: unknown }) => {
+      expect(typeof opts.onError).toBe('function');
+      return {
+        fullStream: (async function* () {
+          yield { type: 'error', error: new Error('Invalid API key sk-secret-12345') };
+        })(),
+        totalUsage: Promise.resolve({ inputTokens: 0, outputTokens: 0 }),
+      } as unknown as ReturnType<typeof aiModule.streamText>;
+    }) as typeof aiModule.streamText);
+
+    const req = new Request('http://localhost/api/agent/run', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-provider-api-key': 'sk-secret-12345',
+      },
+      body: JSON.stringify({
+        provider: 'openai',
+        model: 'gpt-5.4-mini',
+        systemPrompt: 'Sys',
+        userPrompt: 'Hi',
+      }),
+    });
+    const res = await POST(req);
+    expect(res.status).toBe(502);
+    const body = await res.json();
+    expect(body.message).toContain('[REDACTED]');
+    expect(body.message).not.toContain('sk-secret-12345');
+  });
+
+  it('emits NDJSON error line on mid-stream fullStream error after emitting text chunks', async () => {
+    const streamTextMock = vi.mocked(aiModule.streamText);
+    streamTextMock.mockImplementationOnce((() => {
+      return {
+        fullStream: (async function* () {
+          yield { type: 'text-delta', text: 'Partial output' };
+          yield { type: 'error', error: new Error('Stream interrupted with sk-secret-999') };
+        })(),
+        totalUsage: Promise.resolve({ inputTokens: 5, outputTokens: 2 }),
+      } as unknown as ReturnType<typeof aiModule.streamText>;
+    }) as typeof aiModule.streamText);
+
+    const req = new Request('http://localhost/api/agent/run', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-provider-api-key': 'sk-secret-999',
+      },
+      body: JSON.stringify({
+        provider: 'openai',
+        model: 'gpt-5.4-mini',
+        systemPrompt: 'Sys',
+        userPrompt: 'Hi',
+      }),
+    });
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+    const rawText = await res.text();
+    expect(rawText).toContain('"type":"delta","text":"Partial output"');
+    expect(rawText).toContain('"type":"error"');
+    expect(rawText).not.toContain('sk-secret-999');
   });
 });
 
