@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+  <!-- Hard ink shadow -->
+  <rect x="2" y="15" width="14" height="1" fill="#2A211B" />
+  <rect x="15" y="2" width="1" height="13" fill="#2A211B" />
+
+  <!-- Outer ink border -->
+  <rect x="0" y="0" width="15" height="15" fill="#2A211B" />
+
+  <!-- Vermilion pixel stamp fill -->
+  <rect x="1" y="1" width="13" height="13" fill="#E0532F" />
+  <!-- Top pixel highlight & bottom pixel shade -->
+  <rect x="1" y="1" width="13" height="1" fill="#EF7352" />
+  <rect x="1" y="13" width="13" height="1" fill="#B83A1B" />
+
+  <!-- Pixel drop shadow (+1, +1) -->
+  <rect x="4" y="5" width="1" height="7" fill="#7A2210" />
+  <rect x="5" y="5" width="2" height="1" fill="#7A2210" />
+  <rect x="5" y="8" width="2" height="1" fill="#7A2210" />
+  <rect x="7" y="6" width="1" height="2" fill="#7A2210" />
+
+  <rect x="10" y="5" width="2" height="1" fill="#7A2210" />
+  <rect x="10" y="11" width="2" height="1" fill="#7A2210" />
+  <rect x="9" y="6" width="1" height="5" fill="#7A2210" />
+  <rect x="12" y="6" width="1" height="5" fill="#7A2210" />
+
+  <!-- Ivory pixel 'P' (x=3..6, y=4..10) -->
+  <rect x="3" y="4" width="1" height="7" fill="#FBF8F1" />
+  <rect x="4" y="4" width="2" height="1" fill="#FBF8F1" />
+  <rect x="4" y="7" width="2" height="1" fill="#FBF8F1" />
+  <rect x="6" y="5" width="1" height="2" fill="#FBF8F1" />
+
+  <!-- Ivory pixel 'O' (x=8..11, y=4..10) -->
+  <rect x="9" y="4" width="2" height="1" fill="#FBF8F1" />
+  <rect x="9" y="10" width="2" height="1" fill="#FBF8F1" />
+  <rect x="8" y="5" width="1" height="5" fill="#FBF8F1" />
+  <rect x="11" y="5" width="1" height="5" fill="#FBF8F1" />
+
+  <!-- Warm cream corner LED pixel -->
+  <rect x="12" y="2" width="1" height="1" fill="#FFF6D8" />
+</svg>
