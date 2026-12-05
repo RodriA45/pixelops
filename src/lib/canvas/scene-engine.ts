@@ -10,17 +10,6 @@ import {
   type NormPoint,
   type SceneFacing,
 } from '@/lib/canvas/scenes';
-import {
-  ISO_SCENE_DESKS,
-  drawIsoSwivelChair,
-  drawIsoWorkstationDesk,
-  getDeskAnchors,
-  isoToScreen,
-  renderIsoBackdrop,
-  renderTowerMezzanineSlab,
-  type IsoDeskSpec,
-  type LiveDeskState,
-} from '@/lib/canvas/iso-diorama';
 import { AVATAR_IDS } from '@/lib/templates';
 
 interface SceneActor {
@@ -55,10 +44,10 @@ const WALK_SPEED_NORM_PER_SEC = 0.13;
 export class MultiSceneOfficeEngine {
   private canvas: HTMLCanvasElement | null = null;
   private ctx: CanvasRenderingContext2D | null = null;
+  private sceneImages = new Map<SceneId, HTMLImageElement>();
   private standSprites = new Map<AvatarId, HTMLImageElement>();
   private seatedSprites = new Map<AvatarId, HTMLImageElement>();
   private sceneId: SceneId = 'tower';
-  private missionTitle = 'PIXELOPS SPRINT';
   private actors = new Map<string, SceneActor>();
   private ripples: RippleEffect[] = [];
   private selectedAgentId: string | null = null;
@@ -108,9 +97,8 @@ export class MultiSceneOfficeEngine {
     this.ctx = null;
   }
 
-  setMissionTitle(title: string): void {
-    this.missionTitle = title.trim() || 'PIXELOPS SPRINT';
-  }
+  // Kept for OfficeCanvas API compatibility
+  setMissionTitle(_title: string): void {}
 
   setScene(nextScene: SceneId): void {
     if (nextScene === this.sceneId) return;
@@ -124,7 +112,7 @@ export class MultiSceneOfficeEngine {
     let idx = 0;
     for (const actor of this.actors.values()) {
       const seat = def.seats[actor.config.deskSlot] ?? def.seats[0];
-      const lounge = def.loungeSpots[idx % def.loungeSpots.length];
+      const lounge = def.loungeSpots[(idx - 1 + def.loungeSpots.length) % def.loungeSpots.length];
       const atDesk =
         prevWasSeated.get(actor.config.id) ||
         actor.status === 'working' ||
@@ -189,7 +177,6 @@ export class MultiSceneOfficeEngine {
 
     switch (event.type) {
       case 'run_started': {
-        this.missionTitle = event.prompt.trim() || this.missionTitle;
         for (const actor of this.actors.values()) {
           actor.status = 'idle';
           actor.completedFlashUntil = 0;
@@ -312,6 +299,13 @@ export class MultiSceneOfficeEngine {
   }
 
   private preloadAssets(): void {
+    for (const id of Object.keys(SCENE_DEFINITIONS) as SceneId[]) {
+      if (!this.sceneImages.has(id)) {
+        const img = new Image();
+        img.src = SCENE_DEFINITIONS[id].imageUrl;
+        this.sceneImages.set(id, img);
+      }
+    }
     for (const avatarId of AVATAR_IDS) {
       if (!this.standSprites.has(avatarId)) {
         const stand = new Image();
@@ -441,57 +435,75 @@ export class MultiSceneOfficeEngine {
     if (!ctx) return;
     const def = SCENE_DEFINITIONS[this.sceneId];
 
-    // Transparent canvas so diorama floats seamlessly on Dark & Light app cards!
+    // Transparent canvas so the illustrated floating diorama blends seamlessly in Dark & Light modes
     ctx.clearRect(0, 0, SCENE_WIDTH, SCENE_HEIGHT);
+
+    // 1. Illustrated transparent PNG office diorama
+    const img = this.sceneImages.get(this.sceneId);
+    if (img && img.complete && img.naturalWidth > 0) {
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, SCENE_WIDTH, SCENE_HEIGHT);
+    }
 
     const occupiedBySlot = new Map<DeskSlot, SceneActor>();
     for (const actor of this.actors.values()) {
       occupiedBySlot.set(actor.config.deskSlot, actor);
     }
 
-    const deskStates = new Map<DeskSlot, LiveDeskState>();
-    const isoDesks = ISO_SCENE_DESKS[this.sceneId];
-    for (const d of isoDesks) {
-      const occ = occupiedBySlot.get(d.slot);
-      const hovered =
-        this.hoveredTarget?.type === 'empty_desk' && this.hoveredTarget.deskSlot === d.slot;
-      deskStates.set(d.slot, {
-        occupied: Boolean(occ),
-        status: occ ? occ.status : 'idle',
-        hovered,
-      });
+    // 2. Productive live monitor glow + work motes + interactive empty-desk `+` pins
+    for (const seat of def.seats) {
+      const occupant = occupiedBySlot.get(seat.slot);
+      const isWorkingAtDesk =
+        Boolean(occupant) && occupant!.status === 'working' && this.isSeatedAtDesk(occupant!);
+      const isWaitingAtDesk =
+        Boolean(occupant) &&
+        occupant!.status === 'waiting_approval' &&
+        this.isSeatedAtDesk(occupant!);
+
+      if (isWorkingAtDesk || isWaitingAtDesk) {
+        const mx = seat.monitorPos.x * SCENE_WIDTH;
+        const my = seat.monitorPos.y * SCENE_HEIGHT;
+        const pulse = 0.72 + 0.28 * Math.sin(this.elapsed * 4.2);
+        const radius = this.sceneId === 'tower' ? 44 : 58;
+        const glowColor = isWaitingAtDesk ? 'rgba(255, 159, 10, 0.55)' : def.monitorGlowColor;
+        const grad = ctx.createRadialGradient(mx, my, 4, mx, my, radius);
+        grad.addColorStop(0, glowColor);
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.save();
+        ctx.globalAlpha = pulse;
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(mx, my, radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (isWorkingAtDesk) {
+          for (let i = 0; i < 3; i++) {
+            const cycle = (this.elapsed * 0.72 + i * 0.33) % 1;
+            const moteX = mx + Math.sin(cycle * Math.PI * 2 + i * 2) * 11;
+            const moteY = my - 8 - cycle * 22;
+            ctx.globalAlpha = Math.sin(cycle * Math.PI) * 0.9;
+            ctx.fillStyle = '#7DD3FC';
+            ctx.beginPath();
+            ctx.arc(moteX, moteY, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      } else if (!occupant) {
+        const isHovered =
+          this.hoveredTarget?.type === 'empty_desk' && this.hoveredTarget.deskSlot === seat.slot;
+        drawEmptySeatPin(
+          ctx,
+          seat.seatPos.x * SCENE_WIDTH,
+          seat.seatPos.y * SCENE_HEIGHT - 16,
+          isHovered,
+          this.elapsed
+        );
+      }
     }
 
-    const boardAgents = Array.from(this.actors.values())
-      .sort((a, b) => a.config.order - b.config.order)
-      .map((a) => ({
-        name: a.config.name,
-        role: a.config.role,
-        status: a.status,
-      }));
-
-    // 1. Isometric Architectural Backdrop (Walls, Windows, Conference Room, Live Whiteboard, Clock, Stairs)
-    renderIsoBackdrop(ctx, {
-      sceneId: this.sceneId,
-      elapsed: this.elapsed,
-      missionTitle: this.missionTitle,
-      agents: boardAgents,
-      desks: deskStates,
-    });
-
-    // 2. Render Ground Floor (floor === 0) depth-sorted workstations & agents
-    this.renderFloorLayer(ctx, 0, isoDesks, deskStates, occupiedBySlot, def);
-
-    // 3. In Torre, draw Mezzanine slab & railing OVER ground floor, then render Mezzanine (floor === 1)
-    if (this.sceneId === 'tower') {
-      renderTowerMezzanineSlab(ctx);
-      this.renderFloorLayer(ctx, 1, isoDesks, deskStates, occupiedBySlot, def);
-    } else if (this.sceneId === 'loft') {
-      // Loft balcony agents (floor === 1)
-      this.renderFloorLayer(ctx, 1, isoDesks, deskStates, occupiedBySlot, def);
-    }
-
-    // 4. Handoff & completion ripples
+    // 3. Handoff & completion ripples
     for (const r of this.ripples) {
       const age = this.elapsed - r.startedAt;
       if (age < 0) continue;
@@ -506,9 +518,76 @@ export class MultiSceneOfficeEngine {
       ctx.restore();
     }
 
-    // 5. Crisp floating nameplates on top so labels are never occluded by furniture or walls
-    const sortedForLabels = Array.from(this.actors.values()).sort((a, b) => a.y - b.y);
-    for (const actor of sortedForLabels) {
+    // 4. Depth-sorted real 32-bit illustrated character sprites
+    const sorted = Array.from(this.actors.values()).sort((a, b) => a.y - b.y);
+    for (const actor of sorted) {
+      const seated = this.isSeatedAtDesk(actor);
+      const isMoving = actor.path.length > 0;
+      const px = actor.x * SCENE_WIDTH;
+      const py = actor.y * SCENE_HEIGHT;
+      const isSelected = actor.config.id === this.selectedAgentId;
+      const isHovered =
+        this.hoveredTarget?.type === 'agent' && this.hoveredTarget.agentId === actor.config.id;
+
+      const sprite = seated
+        ? this.seatedSprites.get(actor.config.avatarId)
+        : this.standSprites.get(actor.config.avatarId);
+
+      const targetH = seated ? def.seatedHeightPx : def.standHeightPx;
+      const walkT = this.elapsed * 8.5 + actor.phaseOffset;
+      const walkBob = isMoving ? Math.abs(Math.sin(walkT)) * -4.5 : 0;
+      const walkTilt = isMoving ? Math.sin(walkT) * 0.04 : 0;
+      const breatheScaleY = !isMoving ? 1 + Math.sin(this.elapsed * 2.2 + actor.phaseOffset) * 0.013 : 1;
+      const typingJitterY =
+        actor.status === 'working' && seated ? Math.sin(this.elapsed * 16 + actor.phaseOffset) * 1.0 : 0;
+      const celebrateBob =
+        actor.status === 'completed' ? Math.abs(Math.sin(this.elapsed * 9)) * -6 : 0;
+
+      ctx.save();
+      // Subtle floor shadow
+      ctx.fillStyle = 'rgba(10, 14, 24, 0.34)';
+      ctx.beginPath();
+      ctx.ellipse(px, py + 1, seated ? 15 : 14, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle Apple blue selection ring
+      if (isSelected || isHovered) {
+        ctx.strokeStyle = isSelected ? '#0A84FF' : 'rgba(255,255,255,0.68)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(px, py + 1, 20, 7, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      if (sprite && sprite.complete && sprite.naturalWidth > 0) {
+        const aspect = sprite.naturalWidth / sprite.naturalHeight;
+        const drawH = targetH;
+        const drawW = drawH * aspect;
+        const flipX = actor.facing === 'left' ? -1 : 1;
+
+        ctx.translate(px, py + walkBob + typingJitterY + celebrateBob);
+        ctx.rotate(walkTilt);
+        ctx.scale(flipX, breatheScaleY);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(sprite, -drawW / 2, -drawH, drawW, drawH);
+
+        if (actor.status === 'handoff') {
+          ctx.scale(flipX, 1);
+          ctx.fillStyle = '#FEF3C7';
+          ctx.strokeStyle = '#D97706';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.roundRect(drawW * 0.25, -drawH * 0.62, 15, 12, 3);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    // 5. Crisp floating nameplates on top so labels are always legible
+    for (const actor of sorted) {
       const seated = this.isSeatedAtDesk(actor);
       const isMoving = actor.path.length > 0;
       const px = actor.x * SCENE_WIDTH;
@@ -517,7 +596,7 @@ export class MultiSceneOfficeEngine {
       const isHovered =
         this.hoveredTarget?.type === 'agent' && this.hoveredTarget.agentId === actor.config.id;
       const targetH = seated ? def.seatedHeightPx : def.standHeightPx;
-      const walkBob = isMoving ? Math.abs(Math.sin(this.elapsed * 8.5 + actor.phaseOffset)) * -5 : 0;
+      const walkBob = isMoving ? Math.abs(Math.sin(this.elapsed * 8.5 + actor.phaseOffset)) * -4.5 : 0;
       const celebrateBob =
         actor.status === 'completed' ? Math.abs(Math.sin(this.elapsed * 9)) * -6 : 0;
 
@@ -532,164 +611,6 @@ export class MultiSceneOfficeEngine {
         this.elapsed
       );
     }
-  }
-
-  private renderFloorLayer(
-    ctx: CanvasRenderingContext2D,
-    floor: number,
-    isoDesks: IsoDeskSpec[],
-    deskStates: Map<DeskSlot, LiveDeskState>,
-    occupiedBySlot: Map<DeskSlot, SceneActor>,
-    def: (typeof SCENE_DEFINITIONS)[SceneId]
-  ): void {
-    type DrawItem = { depth: number; draw: () => void };
-    const items: DrawItem[] = [];
-
-    for (const desk of isoDesks) {
-      if (desk.floor !== floor) continue;
-      const state = deskStates.get(desk.slot) ?? {
-        occupied: false,
-        status: 'idle' as AgentStatus,
-        hovered: false,
-      };
-      const anchors = getDeskAnchors(desk);
-      const deskScreen = isoToScreen(desk.gx, desk.gy, desk.gz);
-      const seatScreen = isoToScreen(anchors.seat.gx, anchors.seat.gy, anchors.seat.gz);
-      const occupant = occupiedBySlot.get(desk.slot);
-
-      // Desk item (monitor + oak table)
-      items.push({
-        depth: deskScreen.y,
-        draw: () => {
-          drawIsoWorkstationDesk(ctx, desk, state, this.elapsed);
-
-          // Ambient monitor glow + rising work motes when working
-          if (occupant && occupant.status === 'working' && this.isSeatedAtDesk(occupant)) {
-            const mon = isoToScreen(anchors.monitor.gx, anchors.monitor.gy, anchors.monitor.gz);
-            const pulse = 0.68 + 0.32 * Math.sin(this.elapsed * 4.5);
-            const grad = ctx.createRadialGradient(mon.x, mon.y, 4, mon.x, mon.y, 48);
-            grad.addColorStop(0, def.monitorGlowColor);
-            grad.addColorStop(1, 'rgba(0,0,0,0)');
-            ctx.save();
-            ctx.globalAlpha = pulse;
-            ctx.fillStyle = grad;
-            ctx.beginPath();
-            ctx.arc(mon.x, mon.y, 48, 0, Math.PI * 2);
-            ctx.fill();
-
-            for (let i = 0; i < 3; i++) {
-              const cycle = (this.elapsed * 0.75 + i * 0.33) % 1;
-              const mx = mon.x + Math.sin(cycle * Math.PI * 2 + i * 2) * 10;
-              const my = mon.y - 8 - cycle * 22;
-              ctx.globalAlpha = Math.sin(cycle * Math.PI) * 0.9;
-              ctx.fillStyle = '#7DD3FC';
-              ctx.beginPath();
-              ctx.arc(mx, my, 2.1, 0, Math.PI * 2);
-              ctx.fill();
-            }
-            ctx.restore();
-          }
-        },
-      });
-
-      // Swivel chair + empty-seat interactive `+` pin
-      items.push({
-        depth: seatScreen.y - 2,
-        draw: () => {
-          drawIsoSwivelChair(ctx, desk);
-          if (!occupant) {
-            drawEmptySeatPin(ctx, seatScreen.x, seatScreen.y - 18, state.hovered, this.elapsed);
-          }
-        },
-      });
-    }
-
-    // Actors currently on this floor
-    for (const actor of this.actors.values()) {
-      const effectiveFloor = actor.path.length > 0 ? Math.max(actor.floor, actor.targetFloor) : actor.floor;
-      if (effectiveFloor !== floor) continue;
-      const py = actor.y * SCENE_HEIGHT;
-      items.push({
-        depth: py + 1,
-        draw: () => this.drawActorSprite(ctx, actor, def),
-      });
-    }
-
-    items.sort((a, b) => a.depth - b.depth);
-    for (const item of items) item.draw();
-  }
-
-  private drawActorSprite(
-    ctx: CanvasRenderingContext2D,
-    actor: SceneActor,
-    def: (typeof SCENE_DEFINITIONS)[SceneId]
-  ): void {
-    const seated = this.isSeatedAtDesk(actor);
-    const isMoving = actor.path.length > 0;
-    const px = actor.x * SCENE_WIDTH;
-    const py = actor.y * SCENE_HEIGHT;
-    const isSelected = actor.config.id === this.selectedAgentId;
-    const isHovered =
-      this.hoveredTarget?.type === 'agent' && this.hoveredTarget.agentId === actor.config.id;
-
-    const sprite = seated
-      ? this.seatedSprites.get(actor.config.avatarId)
-      : this.standSprites.get(actor.config.avatarId);
-
-    const targetH = seated ? def.seatedHeightPx : def.standHeightPx;
-    const walkT = this.elapsed * 8.5 + actor.phaseOffset;
-    const walkBob = isMoving ? Math.abs(Math.sin(walkT)) * -5 : 0;
-    const walkTilt = isMoving ? Math.sin(walkT) * 0.04 : 0;
-    const breatheScaleY = !isMoving ? 1 + Math.sin(this.elapsed * 2.2 + actor.phaseOffset) * 0.013 : 1;
-    const typingJitterY =
-      actor.status === 'working' && seated ? Math.sin(this.elapsed * 16 + actor.phaseOffset) * 1.0 : 0;
-    const celebrateBob =
-      actor.status === 'completed' ? Math.abs(Math.sin(this.elapsed * 9)) * -6 : 0;
-
-    ctx.save();
-    // Ground shadow
-    if (!seated) {
-      ctx.fillStyle = 'rgba(10, 14, 24, 0.34)';
-      ctx.beginPath();
-      ctx.ellipse(px, py + 1, 15, 5.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Subtle Apple blue selection ring
-    if (isSelected || isHovered) {
-      ctx.strokeStyle = isSelected ? '#0A84FF' : 'rgba(255,255,255,0.65)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.ellipse(px, py + 2, 22, 8, 0, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-
-    if (sprite && sprite.complete && sprite.naturalWidth > 0) {
-      const aspect = sprite.naturalWidth / sprite.naturalHeight;
-      const drawH = targetH;
-      const drawW = drawH * aspect;
-      const flipX = actor.facing === 'left' ? -1 : 1;
-      const seatOffsetY = seated ? -5 : 0;
-
-      ctx.translate(px, py + seatOffsetY + walkBob + typingJitterY + celebrateBob);
-      ctx.rotate(walkTilt);
-      ctx.scale(flipX, breatheScaleY);
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(sprite, -drawW / 2, -drawH, drawW, drawH);
-
-      if (actor.status === 'handoff') {
-        ctx.scale(flipX, 1);
-        ctx.fillStyle = '#FEF3C7';
-        ctx.strokeStyle = '#D97706';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.roundRect(drawW * 0.25, -drawH * 0.62, 15, 12, 3);
-        ctx.fill();
-        ctx.stroke();
-      }
-    }
-    ctx.restore();
   }
 
   private computeHit(clientX: number, clientY: number): CanvasHitTarget {
@@ -786,7 +707,6 @@ function drawMockupNameplate(
   const h = 24;
   const x = Math.round(cx - w / 2);
 
-  // Dark translucent glass pill matching media_1796448418136_9c6facaa.jpg (`Sofía ✓` / `Mateo` / `Valen`)
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, 8);
   if (selected) {

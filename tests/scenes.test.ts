@@ -23,10 +23,10 @@ describe('Multi-scene office geometry & routing', () => {
     }
   });
 
-  it('routes tower agents via staircases across mezzanine (floor 1) -> ground (floor 0)', () => {
+  it('routes tower agents via staircases across floors 2 -> 1 -> 0', () => {
     const topSeat = SCENE_DEFINITIONS.tower.seats[0];
     const groundSeat = SCENE_DEFINITIONS.tower.seats[4];
-    expect(topSeat.floor).toBe(1);
+    expect(topSeat.floor).toBe(2);
     expect(groundSeat.floor).toBe(0);
     const path = buildScenePath(
       'tower',
