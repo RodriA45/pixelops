@@ -4,10 +4,10 @@ import {
   SCENE_DEFINITIONS,
   SCENE_HEIGHT,
   SCENE_WIDTH,
-  buildScenePath,
+  buildSceneNavPath,
   hitTestScene,
   mapClientPointToSceneNorm,
-  type NormPoint,
+  type NavWaypoint,
   type SceneFacing,
 } from '@/lib/canvas/scenes';
 import { AVATAR_IDS } from '@/lib/templates';
@@ -19,8 +19,18 @@ interface SceneActor {
   y: number;
   floor: number;
   targetFloor: number;
-  path: NormPoint[];
+  path: NavWaypoint[];
   facing: SceneFacing;
+  /** Smoothly interpolated horizontal facing (-1 left .. +1 right) */
+  facingScaleX: number;
+  /** Current normalized walk speed for smooth acceleration & deceleration */
+  currentSpeed: number;
+  /** Accumulated stride phase driven by real distance traveled (never moonwalks) */
+  walkCycle: number;
+  /** True while traversing a staircase segment */
+  onStairs: boolean;
+  /** Smoothly blended seated posture (0 = standing, 1 = fully seated in chair) */
+  sitBlend: number;
   completedFlashUntil: number;
   nextIdleMoveAt: number;
   phaseOffset: number;
@@ -39,7 +49,9 @@ export interface SceneEngineCallbacks {
   onSelectEmptyDesk?: (deskSlot: DeskSlot) => void;
 }
 
-const WALK_SPEED_NORM_PER_SEC = 0.13;
+const WALK_SPEED_NORM_PER_SEC = 0.115;
+const STAIR_SPEED_MULTIPLIER = 0.72;
+const ACCEL_RATE = 0.42; // norm/s^2 smooth start & stop inertia
 
 export class MultiSceneOfficeEngine {
   private canvas: HTMLCanvasElement | null = null;
@@ -97,7 +109,6 @@ export class MultiSceneOfficeEngine {
     this.ctx = null;
   }
 
-  // Kept for OfficeCanvas API compatibility
   setMissionTitle(_title: string): void {}
 
   setScene(nextScene: SceneId): void {
@@ -126,14 +137,20 @@ export class MultiSceneOfficeEngine {
         actor.floor = seat.floor;
         actor.targetFloor = seat.floor;
         actor.facing = seat.facing;
+        actor.facingScaleX = seat.facing === 'left' ? -1 : 1;
+        actor.sitBlend = 1;
       } else {
         actor.x = lounge.pos.x;
         actor.y = lounge.pos.y;
         actor.floor = lounge.floor;
         actor.targetFloor = lounge.floor;
         actor.facing = lounge.facing;
+        actor.facingScaleX = lounge.facing === 'left' ? -1 : 1;
+        actor.sitBlend = 0;
       }
       actor.path = [];
+      actor.currentSpeed = 0;
+      actor.onStairs = false;
       idx++;
     }
   }
@@ -154,6 +171,7 @@ export class MultiSceneOfficeEngine {
         const seat = def.seats[agent.deskSlot] ?? def.seats[0];
         const home = def.loungeSpots[(idx - 1 + def.loungeSpots.length) % def.loungeSpots.length];
         const useSeatInitially = idx === 0;
+        const initFacing = useSeatInitially ? seat.facing : home.facing;
         nextMap.set(agent.id, {
           config: agent,
           status: 'idle',
@@ -162,9 +180,14 @@ export class MultiSceneOfficeEngine {
           floor: useSeatInitially ? seat.floor : home.floor,
           targetFloor: useSeatInitially ? seat.floor : home.floor,
           path: [],
-          facing: useSeatInitially ? seat.facing : home.facing,
+          facing: initFacing,
+          facingScaleX: initFacing === 'left' ? -1 : 1,
+          currentSpeed: 0,
+          walkCycle: idx * 1.4,
+          onStairs: false,
+          sitBlend: useSeatInitially ? 1 : 0,
           completedFlashUntil: 0,
-          nextIdleMoveAt: this.elapsed + 8 + idx * 5,
+          nextIdleMoveAt: this.elapsed + 14 + idx * 7,
           phaseOffset: idx * 1.9,
         });
       }
@@ -180,7 +203,7 @@ export class MultiSceneOfficeEngine {
         for (const actor of this.actors.values()) {
           actor.status = 'idle';
           actor.completedFlashUntil = 0;
-          actor.nextIdleMoveAt = this.elapsed + 15 + actor.phaseOffset;
+          actor.nextIdleMoveAt = this.elapsed + 18 + actor.phaseOffset * 2;
         }
         break;
       }
@@ -190,7 +213,7 @@ export class MultiSceneOfficeEngine {
         if (actor && seat) {
           actor.status = 'walking_to_desk';
           actor.targetFloor = seat.floor;
-          actor.path = buildScenePath(
+          actor.path = buildSceneNavPath(
             this.sceneId,
             { pos: { x: actor.x, y: actor.y }, floor: actor.floor },
             { pos: seat.seatPos, floor: seat.floor }
@@ -205,9 +228,9 @@ export class MultiSceneOfficeEngine {
           actor.status = 'working';
           if (seat) {
             const dist = Math.hypot(actor.x - seat.seatPos.x, actor.y - seat.seatPos.y);
-            if (dist > 0.025) {
+            if (dist > 0.02) {
               actor.targetFloor = seat.floor;
-              actor.path = buildScenePath(
+              actor.path = buildSceneNavPath(
                 this.sceneId,
                 { pos: { x: actor.x, y: actor.y }, floor: actor.floor },
                 { pos: seat.seatPos, floor: seat.floor }
@@ -217,6 +240,8 @@ export class MultiSceneOfficeEngine {
               actor.y = seat.seatPos.y;
               actor.floor = seat.floor;
               actor.path = [];
+              actor.currentSpeed = 0;
+              actor.onStairs = false;
               actor.facing = seat.facing;
             }
           }
@@ -248,12 +273,12 @@ export class MultiSceneOfficeEngine {
         if (fromActor && targetSeat) {
           fromActor.status = 'handoff';
           const lounge = def.loungeSpots[fromActor.config.deskSlot % def.loungeSpots.length];
-          const toTarget = buildScenePath(
+          const toTarget = buildSceneNavPath(
             this.sceneId,
             { pos: { x: fromActor.x, y: fromActor.y }, floor: fromActor.floor },
             { pos: targetSeat.handoffPos, floor: targetSeat.floor }
           );
-          const backToLounge = buildScenePath(
+          const backToLounge = buildSceneNavPath(
             this.sceneId,
             { pos: targetSeat.handoffPos, floor: targetSeat.floor },
             { pos: lounge.pos, floor: lounge.floor }
@@ -283,12 +308,12 @@ export class MultiSceneOfficeEngine {
           }
           const lounge = def.loungeSpots[idx % def.loungeSpots.length];
           actor.targetFloor = lounge.floor;
-          actor.path = buildScenePath(
+          actor.path = buildSceneNavPath(
             this.sceneId,
             { pos: { x: actor.x, y: actor.y }, floor: actor.floor },
             { pos: lounge.pos, floor: lounge.floor }
           );
-          actor.nextIdleMoveAt = this.elapsed + 10 + idx * 4;
+          actor.nextIdleMoveAt = this.elapsed + 14 + idx * 5;
           idx++;
         }
         break;
@@ -324,13 +349,13 @@ export class MultiSceneOfficeEngine {
     if (actor.path.length > 0) return false;
     const seat = SCENE_DEFINITIONS[this.sceneId].seats[actor.config.deskSlot];
     if (!seat) return false;
-    return Math.hypot(actor.x - seat.seatPos.x, actor.y - seat.seatPos.y) < 0.025;
+    return Math.hypot(actor.x - seat.seatPos.x, actor.y - seat.seatPos.y) < 0.022;
   }
 
   private startLoop(): void {
     if (this.rafId !== null) return;
     const step = (now: number) => {
-      const dt = Math.min(0.1, Math.max(0, (now - this.lastTimestamp) / 1000));
+      const dt = Math.min(0.05, Math.max(0, (now - this.lastTimestamp) / 1000));
       this.lastTimestamp = now;
       this.update(dt);
       this.render();
@@ -370,62 +395,119 @@ export class MultiSceneOfficeEngine {
         actor.completedFlashUntil = 0;
       }
 
-      if (actor.path.length > 0) {
+      // Smoothly ease seated posture (sit down / stand up)
+      const wantsSeated = this.isSeatedAtDesk(actor);
+      const sitRate = dt * 4.5;
+      if (wantsSeated) {
+        actor.sitBlend = Math.min(1, actor.sitBlend + sitRate);
+      } else {
+        actor.sitBlend = Math.max(0, actor.sitBlend - sitRate * 1.4);
+      }
+
+      // Wait briefly to stand up cleanly from chair before walking out
+      const readyToWalk = actor.path.length > 0 && actor.sitBlend <= 0.35;
+
+      if (readyToWalk) {
         const next = actor.path[0];
         const dx = next.x - actor.x;
         const dy = next.y - actor.y;
         const dist = Math.hypot(dx, dy);
-        const speed =
-          actor.status === 'idle' ? WALK_SPEED_NORM_PER_SEC * 0.65 : WALK_SPEED_NORM_PER_SEC;
-        const step = speed * dt;
 
-        if (Math.abs(dx) > 0.001) {
+        // Compute total remaining distance to gently decelerate before stopping
+        let totalRemaining = dist;
+        for (let i = 0; i < actor.path.length - 1; i++) {
+          totalRemaining += Math.hypot(
+            actor.path[i + 1].x - actor.path[i].x,
+            actor.path[i + 1].y - actor.path[i].y
+          );
+        }
+
+        const isStairSegment = Boolean(next.isStair);
+        actor.onStairs = isStairSegment;
+
+        const baseTarget =
+          actor.status === 'idle' ? WALK_SPEED_NORM_PER_SEC * 0.72 : WALK_SPEED_NORM_PER_SEC;
+        const stairAdjusted = isStairSegment ? baseTarget * STAIR_SPEED_MULTIPLIER : baseTarget;
+        // Gentle ease-out in the final 0.045 norm units of the walk
+        const arrivalFactor = Math.min(1, Math.max(0.32, totalRemaining / 0.045));
+        const desiredSpeed = stairAdjusted * arrivalFactor;
+
+        if (actor.currentSpeed < desiredSpeed) {
+          actor.currentSpeed = Math.min(desiredSpeed, actor.currentSpeed + ACCEL_RATE * dt);
+        } else {
+          actor.currentSpeed = Math.max(desiredSpeed, actor.currentSpeed - ACCEL_RATE * 1.3 * dt);
+        }
+
+        const step = actor.currentSpeed * dt;
+
+        // Hysteresis prevents rapid horizontal mirroring jitter on near-vertical paths
+        if (Math.abs(dx) > 0.008) {
           actor.facing = dx > 0 ? 'right' : 'left';
         }
 
         if (dist <= step) {
           actor.x = next.x;
           actor.y = next.y;
+          actor.floor = next.floor;
+          actor.walkCycle += dist * 58;
           actor.path.shift();
+
           if (actor.path.length === 0) {
             actor.floor = actor.targetFloor;
+            actor.currentSpeed = 0;
+            actor.onStairs = false;
             const seat = def.seats[actor.config.deskSlot];
             if (actor.status === 'working' || actor.status === 'walking_to_desk') {
               actor.facing = seat?.facing ?? 'right';
             } else if (actor.status === 'handoff') {
               actor.status = 'idle';
-              actor.nextIdleMoveAt = this.elapsed + 9 + actor.phaseOffset;
+              actor.nextIdleMoveAt = this.elapsed + 14 + actor.phaseOffset * 2;
             }
           }
         } else {
           actor.x += (dx / dist) * step;
           actor.y += (dy / dist) * step;
+          actor.walkCycle += step * (isStairSegment ? 74 : 58);
         }
-      } else if (
-        actor.status === 'idle' &&
-        !this.isSeatedAtDesk(actor) &&
-        this.elapsed >= actor.nextIdleMoveAt
-      ) {
-        const freeSpots = def.loungeSpots.filter((spot) => {
-          if (Math.hypot(spot.pos.x - actor.x, spot.pos.y - actor.y) < 0.06) return false;
-          for (const other of this.actors.values()) {
-            if (other.config.id === actor.config.id) continue;
-            if (Math.hypot(spot.pos.x - other.x, spot.pos.y - other.y) < 0.06) return false;
-          }
-          return true;
-        });
+      } else if (actor.path.length === 0) {
+        actor.currentSpeed = 0;
+        actor.onStairs = false;
 
-        if (freeSpots.length > 0) {
-          const pick =
-            freeSpots[Math.floor((this.elapsed * 11 + actor.phaseOffset) % freeSpots.length)];
-          actor.targetFloor = pick.floor;
-          actor.path = buildScenePath(
-            this.sceneId,
-            { pos: { x: actor.x, y: actor.y }, floor: actor.floor },
-            { pos: pick.pos, floor: pick.floor }
-          );
+        // Calm, natural idle strolls between verified open lounge spots
+        if (
+          actor.status === 'idle' &&
+          !wantsSeated &&
+          this.elapsed >= actor.nextIdleMoveAt
+        ) {
+          const freeSpots = def.loungeSpots.filter((spot) => {
+            if (Math.hypot(spot.pos.x - actor.x, spot.pos.y - actor.y) < 0.065) return false;
+            for (const other of this.actors.values()) {
+              if (other.config.id === actor.config.id) continue;
+              if (Math.hypot(spot.pos.x - other.x, spot.pos.y - other.y) < 0.075) return false;
+            }
+            return true;
+          });
+
+          if (freeSpots.length > 0) {
+            const pick =
+              freeSpots[Math.floor((this.elapsed * 7 + actor.phaseOffset) % freeSpots.length)];
+            actor.targetFloor = pick.floor;
+            actor.path = buildSceneNavPath(
+              this.sceneId,
+              { pos: { x: actor.x, y: actor.y }, floor: actor.floor },
+              { pos: pick.pos, floor: pick.floor }
+            );
+          }
+          actor.nextIdleMoveAt = this.elapsed + 16 + ((actor.phaseOffset * 3.7) % 10);
         }
-        actor.nextIdleMoveAt = this.elapsed + 12 + ((actor.phaseOffset * 2.5) % 8);
+      }
+
+      // Smoothly glide horizontal facing scale between -1 and +1 (no abrupt snap)
+      const targetScaleX = actor.facing === 'left' ? -1 : 1;
+      const turnLerp = Math.min(1, dt * 14);
+      actor.facingScaleX += (targetScaleX - actor.facingScaleX) * turnLerp;
+      if (Math.abs(actor.facingScaleX) < 0.18) {
+        actor.facingScaleX = targetScaleX * 0.18;
       }
     }
   }
@@ -518,44 +600,70 @@ export class MultiSceneOfficeEngine {
       ctx.restore();
     }
 
-    // 4. Depth-sorted real 32-bit illustrated character sprites
+    // 4. Depth-sorted real 32-bit illustrated character sprites with grounded physics
     const sorted = Array.from(this.actors.values()).sort((a, b) => a.y - b.y);
     for (const actor of sorted) {
-      const seated = this.isSeatedAtDesk(actor);
-      const isMoving = actor.path.length > 0;
+      const showSeated = actor.sitBlend >= 0.5;
+      const isMoving = actor.currentSpeed > 0.005;
       const px = actor.x * SCENE_WIDTH;
       const py = actor.y * SCENE_HEIGHT;
       const isSelected = actor.config.id === this.selectedAgentId;
       const isHovered =
         this.hoveredTarget?.type === 'agent' && this.hoveredTarget.agentId === actor.config.id;
 
-      const sprite = seated
+      const sprite = showSeated
         ? this.seatedSprites.get(actor.config.avatarId)
         : this.standSprites.get(actor.config.avatarId);
 
-      const targetH = seated ? def.seatedHeightPx : def.standHeightPx;
-      const walkT = this.elapsed * 8.5 + actor.phaseOffset;
-      const walkBob = isMoving ? Math.abs(Math.sin(walkT)) * -4.5 : 0;
-      const walkTilt = isMoving ? Math.sin(walkT) * 0.04 : 0;
-      const breatheScaleY = !isMoving ? 1 + Math.sin(this.elapsed * 2.2 + actor.phaseOffset) * 0.013 : 1;
-      const typingJitterY =
-        actor.status === 'working' && seated ? Math.sin(this.elapsed * 16 + actor.phaseOffset) * 1.0 : 0;
+      const targetH = showSeated ? def.seatedHeightPx : def.standHeightPx;
+
+      // Grounded stride physics — feet stay planted close to floor shadow (zero cartoon floating!)
+      const strideSin = Math.sin(actor.walkCycle);
+      const strideLift = isMoving
+        ? Math.abs(strideSin) * (actor.onStairs ? -2.4 : -1.4)
+        : 0;
+      const strideScaleY = isMoving ? 1 - Math.abs(strideSin) * 0.018 : 1;
+      const strideScaleX = isMoving ? 1 + Math.abs(strideSin) * 0.014 : 1;
+      // Gentle forward lean into movement instead of side-to-side rocking
+      const forwardLean = isMoving
+        ? (actor.facing === 'right' ? 0.018 : -0.018) * Math.min(1, actor.currentSpeed / WALK_SPEED_NORM_PER_SEC)
+        : 0;
+
+      // Smooth sit-down crouch settle
+      const sitSettleY = showSeated
+        ? def.seatOffsetY - (1 - actor.sitBlend) * 4
+        : actor.sitBlend * 3;
+
+      const breatheScaleY = !isMoving ? 1 + Math.sin(this.elapsed * 2.1 + actor.phaseOffset) * 0.01 : 1;
+      const typingMicroY =
+        actor.status === 'working' && showSeated
+          ? Math.sin(this.elapsed * 14 + actor.phaseOffset) * 0.7
+          : 0;
       const celebrateBob =
-        actor.status === 'completed' ? Math.abs(Math.sin(this.elapsed * 9)) * -6 : 0;
+        actor.status === 'completed' ? Math.abs(Math.sin(this.elapsed * 8.5)) * -4.5 : 0;
 
       ctx.save();
-      // Subtle floor shadow
-      ctx.fillStyle = 'rgba(10, 14, 24, 0.34)';
+      // Grounded contact shadow pinned directly beneath feet/chair casters
+      const shadowScale = isMoving ? 0.94 + Math.abs(strideSin) * 0.08 : 1;
+      ctx.fillStyle = showSeated ? 'rgba(10, 14, 24, 0.22)' : 'rgba(10, 14, 24, 0.36)';
       ctx.beginPath();
-      ctx.ellipse(px, py + 1, seated ? 15 : 14, 5, 0, 0, Math.PI * 2);
+      ctx.ellipse(
+        px,
+        py + (showSeated ? def.seatOffsetY - 1 : 0.5),
+        (showSeated ? 14 : 13) * shadowScale,
+        (showSeated ? 4.2 : 4.6) * shadowScale,
+        0,
+        0,
+        Math.PI * 2
+      );
       ctx.fill();
 
-      // Subtle Apple blue selection ring
+      // Subtle Apple blue selection ring on floor
       if (isSelected || isHovered) {
         ctx.strokeStyle = isSelected ? '#0A84FF' : 'rgba(255,255,255,0.68)';
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.ellipse(px, py + 1, 20, 7, 0, 0, Math.PI * 2);
+        ctx.ellipse(px, py + (showSeated ? def.seatOffsetY - 1 : 0.5), 19, 6.5, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
 
@@ -563,22 +671,22 @@ export class MultiSceneOfficeEngine {
         const aspect = sprite.naturalWidth / sprite.naturalHeight;
         const drawH = targetH;
         const drawW = drawH * aspect;
-        const flipX = actor.facing === 'left' ? -1 : 1;
 
-        ctx.translate(px, py + walkBob + typingJitterY + celebrateBob);
-        ctx.rotate(walkTilt);
-        ctx.scale(flipX, breatheScaleY);
+        ctx.translate(px, py + sitSettleY + strideLift + typingMicroY + celebrateBob);
+        ctx.rotate(forwardLean);
+        ctx.scale(actor.facingScaleX * strideScaleX, breatheScaleY * strideScaleY);
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(sprite, -drawW / 2, -drawH, drawW, drawH);
 
         if (actor.status === 'handoff') {
-          ctx.scale(flipX, 1);
+          const unflip = actor.facingScaleX >= 0 ? 1 : -1;
+          ctx.scale(unflip / Math.max(0.18, Math.abs(actor.facingScaleX)), 1);
           ctx.fillStyle = '#FEF3C7';
           ctx.strokeStyle = '#D97706';
           ctx.lineWidth = 1.5;
           ctx.beginPath();
-          ctx.roundRect(drawW * 0.25, -drawH * 0.62, 15, 12, 3);
+          ctx.roundRect(drawW * 0.22, -drawH * 0.62, 15, 12, 3);
           ctx.fill();
           ctx.stroke();
         }
@@ -588,22 +696,25 @@ export class MultiSceneOfficeEngine {
 
     // 5. Crisp floating nameplates on top so labels are always legible
     for (const actor of sorted) {
-      const seated = this.isSeatedAtDesk(actor);
-      const isMoving = actor.path.length > 0;
+      const showSeated = actor.sitBlend >= 0.5;
+      const isMoving = actor.currentSpeed > 0.005;
       const px = actor.x * SCENE_WIDTH;
       const py = actor.y * SCENE_HEIGHT;
       const isSelected = actor.config.id === this.selectedAgentId;
       const isHovered =
         this.hoveredTarget?.type === 'agent' && this.hoveredTarget.agentId === actor.config.id;
-      const targetH = seated ? def.seatedHeightPx : def.standHeightPx;
-      const walkBob = isMoving ? Math.abs(Math.sin(this.elapsed * 8.5 + actor.phaseOffset)) * -4.5 : 0;
+      const targetH = showSeated ? def.seatedHeightPx : def.standHeightPx;
+      const strideLift = isMoving
+        ? Math.abs(Math.sin(actor.walkCycle)) * (actor.onStairs ? -2.4 : -1.4)
+        : 0;
       const celebrateBob =
-        actor.status === 'completed' ? Math.abs(Math.sin(this.elapsed * 9)) * -6 : 0;
+        actor.status === 'completed' ? Math.abs(Math.sin(this.elapsed * 8.5)) * -4.5 : 0;
+      const sitSettleY = showSeated ? def.seatOffsetY : 0;
 
       drawMockupNameplate(
         ctx,
         px,
-        Math.round(py - targetH - 22 + walkBob + celebrateBob),
+        Math.round(py + sitSettleY - targetH - 22 + strideLift + celebrateBob),
         actor.config.name,
         actor.status,
         isSelected,

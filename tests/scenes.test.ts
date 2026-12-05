@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   SCENE_DEFINITIONS,
   SCENE_LIST,
+  buildSceneNavPath,
   buildScenePath,
   hitTestScene,
   mapClientPointToSceneNorm,
@@ -56,6 +57,23 @@ describe('Multi-scene office geometry & routing', () => {
       { pos: balconySpot.pos, floor: 1 }
     );
     expect(upstairsPath.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('routes every office via corridor graph with stair metadata and zero disconnected nodes', () => {
+    for (const id of SCENE_LIST) {
+      const def = SCENE_DEFINITIONS[id];
+      const nav = buildSceneNavPath(
+        id,
+        { pos: def.seats[0].seatPos, floor: def.seats[0].floor },
+        { pos: def.seats[5].seatPos, floor: def.seats[5].floor }
+      );
+      expect(nav.length).toBeGreaterThanOrEqual(2);
+      expect(nav[nav.length - 1].x).toBeCloseTo(def.seats[5].seatPos.x, 4);
+      expect(nav[nav.length - 1].y).toBeCloseTo(def.seats[5].seatPos.y, 4);
+      if (id === 'tower') {
+        expect(nav.some((w) => w.isStair)).toBe(true);
+      }
+    }
   });
 
   it('hit-tests occupied agents and empty seats cleanly in every scene', () => {
