@@ -146,18 +146,18 @@ export function OfficeCanvas({
 
   return (
     <div className="flex min-w-0 flex-col gap-3.5">
-      {/* Gallery-Grade Illustrated Office Stage */}
-      <div className="app-card overflow-hidden rounded-2xl">
+      {/* iOS Frosted Glass Illustrated Office Card */}
+      <div className="app-card overflow-hidden rounded-[22px]">
         <div className="relative w-full overflow-hidden">
           <canvas
             ref={canvasRef}
             className="block aspect-[1264/848] w-full object-contain"
           />
 
-          {/* Subtle Floating Corner HUDs */}
-          <div className="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-2">
+          {/* iOS Dynamic-Pill Floating Corner HUDs */}
+          <div className="pointer-events-none absolute inset-x-3.5 top-3.5 flex items-start justify-between gap-2">
             <div
-              className="pointer-events-auto flex max-w-[70%] items-center gap-2 rounded-full border px-3 py-1.5 text-xs backdrop-blur-md"
+              className="pointer-events-auto flex max-w-[70%] items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs shadow-sm backdrop-blur-xl"
               style={{
                 backgroundColor: 'var(--hud-bg)',
                 borderColor: 'var(--hud-border)',
@@ -165,9 +165,10 @@ export function OfficeCanvas({
               }}
             >
               <span
-                className={`h-2 w-2 shrink-0 rounded-full ${
-                  isBusy ? 'bg-sky-400 animate-pulse' : 'bg-emerald-500'
-                }`}
+                className="h-2 w-2 shrink-0 rounded-full"
+                style={{
+                  backgroundColor: isBusy ? 'var(--accent)' : 'var(--ios-green)',
+                }}
               />
               <span className="truncate font-semibold">{office.name}</span>
               <span className="hidden truncate opacity-65 xl:inline">· {office.description}</span>
@@ -181,7 +182,7 @@ export function OfficeCanvas({
                   const free = ([0, 1, 2, 3, 4, 5] as DeskSlot[]).find((s) => !used.has(s));
                   if (free !== undefined) onSelectEmptyDesk(free);
                 }}
-                className="pointer-events-auto inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium backdrop-blur-md transition hover:opacity-90"
+                className="pointer-events-auto inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold shadow-sm backdrop-blur-xl transition active:scale-95"
                 style={{
                   backgroundColor: 'var(--hud-bg)',
                   borderColor: 'var(--hud-border)',
@@ -248,7 +249,7 @@ export function OfficeCanvas({
                 <button
                   type="button"
                   onClick={() => onSelectAgent(agent.id)}
-                  className="inline-flex shrink-0 items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs transition"
+                  className="inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-xs transition active:scale-95"
                   style={
                     selected
                       ? {
@@ -284,8 +285,8 @@ export function OfficeCanvas({
         </div>
       </div>
 
-      {/* Sleek Mission Composer */}
-      <form onSubmit={handleSubmit} className="app-card rounded-2xl p-3">
+      {/* iOS Mission Composer Card */}
+      <form onSubmit={handleSubmit} className="app-card rounded-[22px] p-3.5">
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end">
           <div className="min-w-0 flex-1">
             <textarea
@@ -294,7 +295,7 @@ export function OfficeCanvas({
               placeholder={t(locale, 'canvas.missionPlaceholder')}
               rows={2}
               disabled={isBusy}
-              className="app-input w-full resize-none rounded-xl px-3.5 py-2.5 text-sm leading-relaxed disabled:opacity-60"
+              className="app-input w-full resize-none rounded-[14px] px-3.5 py-2.5 text-sm leading-relaxed disabled:opacity-60"
             />
           </div>
 
@@ -304,7 +305,7 @@ export function OfficeCanvas({
                 type="button"
                 disabled={isBusy}
                 onClick={onUseExamplePrompt}
-                className="app-btn-secondary inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-medium disabled:opacity-50 sm:flex-initial"
+                className="app-btn-secondary inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-semibold disabled:opacity-50 sm:flex-initial"
               >
                 <Sparkles className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
                 <span>{t(locale, 'canvas.useExample')}</span>
@@ -315,7 +316,8 @@ export function OfficeCanvas({
               <button
                 type="button"
                 onClick={onCancel}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-rose-500 sm:flex-initial"
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-semibold text-white transition active:scale-95 sm:flex-initial"
+                style={{ backgroundColor: 'var(--ios-red)' }}
               >
                 <Square className="h-3.5 w-3.5 fill-current" />
                 <span>{t(locale, 'canvas.cancel')}</span>
@@ -324,7 +326,7 @@ export function OfficeCanvas({
               <button
                 type="submit"
                 disabled={!missionPrompt.trim()}
-                className="app-btn-primary inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50 sm:flex-initial"
+                className="app-btn-primary inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50 sm:flex-initial"
               >
                 <Play className="h-3.5 w-3.5 fill-current" />
                 <span>{t(locale, 'canvas.launch')}</span>

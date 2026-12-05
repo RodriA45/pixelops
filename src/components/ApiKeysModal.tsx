@@ -118,18 +118,25 @@ export function ApiKeysModal({
             })}
           </div>
 
-          <label
-            className="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3"
+          <div
+            onClick={() => setRemember((v) => !v)}
+            role="switch"
+            aria-checked={remember}
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === ' ' || e.key === 'Enter') {
+                e.preventDefault();
+                setRemember((v) => !v);
+              }
+            }}
+            className="flex cursor-pointer items-center justify-between gap-3 rounded-[14px] border px-3.5 py-3 select-none"
             style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface-2)' }}
           >
-            <input
-              type="checkbox"
-              checked={remember}
-              onChange={(e) => setRemember(e.target.checked)}
-              className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
-            />
             <span style={{ color: 'var(--text-2)' }}>{t(locale, 'keys.remember')}</span>
-          </label>
+            <span className="ios-switch" data-checked={remember}>
+              <span className="ios-switch-thumb" />
+            </span>
+          </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <button
@@ -155,7 +162,7 @@ export function ApiKeysModal({
               </button>
               <button
                 type="submit"
-                className="app-btn-primary rounded-xl px-4 py-2 font-semibold"
+                className="app-btn-primary rounded-full px-5 py-2 font-semibold"
               >
                 {t(locale, 'keys.save')}
               </button>

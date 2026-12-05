@@ -81,8 +81,8 @@ export class WorkflowOrchestrator {
     private readonly bus: EventBus,
     options?: OrchestratorOptions
   ) {
-    this.walkDelayMs = options?.walkDelayMs ?? 650;
-    this.handoffDelayMs = options?.handoffDelayMs ?? 700;
+    this.walkDelayMs = options?.walkDelayMs ?? 2100;
+    this.handoffDelayMs = options?.handoffDelayMs ?? 2400;
   }
 
   getRun(): WorkflowRun | null {

@@ -164,47 +164,42 @@ export function InspectorPanel({
   const hasDefaultModelInCatalog = defaultModels.some((m) => m.id === office.defaultModel);
 
   return (
-    <div className="app-card flex h-full min-h-[460px] min-w-0 flex-col overflow-hidden rounded-2xl">
-      {/* Refined Underline Tabs */}
-      <div
-        className="grid grid-cols-3 border-b px-2 pt-1 text-xs font-medium"
-        style={{ borderColor: 'var(--border)' }}
-      >
-        {(
-          [
-            { id: 'live', label: t(locale, 'inspector.tabLive'), icon: <Radio className="h-3.5 w-3.5" /> },
-            {
-              id: 'deliverables',
-              label: t(locale, 'inspector.tabDeliverables'),
-              icon: <FileText className="h-3.5 w-3.5" />,
-            },
-            {
-              id: 'config',
-              label: t(locale, 'inspector.tabConfig'),
-              icon: <Settings2 className="h-3.5 w-3.5" />,
-            },
-          ] as const
-        ).map((tab) => {
-          const active = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => onTabChange(tab.id)}
-              className="relative inline-flex items-center justify-center gap-1.5 py-2.5 transition"
-              style={{ color: active ? 'var(--text)' : 'var(--muted)' }}
-            >
-              {tab.icon}
-              <span className="truncate font-semibold">{tab.label}</span>
-              {active && (
-                <span
-                  className="absolute inset-x-3 bottom-0 h-[2px] rounded-full"
-                  style={{ backgroundColor: 'var(--accent)' }}
-                />
-              )}
-            </button>
-          );
-        })}
+    <div className="app-card flex h-full min-h-[460px] min-w-0 flex-col overflow-hidden rounded-[22px]">
+      {/* Authentic iOS Segmented Tab Bar */}
+      <div className="border-b px-3.5 py-2.5" style={{ borderColor: 'var(--border)' }}>
+        <div className="ios-segment-track grid grid-cols-3 text-xs font-semibold">
+          {(
+            [
+              { id: 'live', label: t(locale, 'inspector.tabLive'), icon: <Radio className="h-3.5 w-3.5" /> },
+              {
+                id: 'deliverables',
+                label: t(locale, 'inspector.tabDeliverables'),
+                icon: <FileText className="h-3.5 w-3.5" />,
+              },
+              {
+                id: 'config',
+                label: t(locale, 'inspector.tabConfig'),
+                icon: <Settings2 className="h-3.5 w-3.5" />,
+              },
+            ] as const
+          ).map((tab) => {
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => onTabChange(tab.id)}
+                className={`inline-flex items-center justify-center gap-1.5 py-1.5 transition ${
+                  active ? 'ios-segment-active' : ''
+                }`}
+                style={active ? undefined : { color: 'var(--muted)' }}
+              >
+                {tab.icon}
+                <span className="truncate">{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Content */}
@@ -391,7 +386,8 @@ export function InspectorPanel({
                       <button
                         type="button"
                         onClick={handleApproveClick}
-                        className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500"
+                        className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-white transition active:scale-95"
+                        style={{ backgroundColor: 'var(--ios-green)' }}
                       >
                         <Check className="h-4 w-4" />
                         <span>{t(locale, 'inspector.approve')}</span>
@@ -399,9 +395,9 @@ export function InspectorPanel({
                       <button
                         type="button"
                         onClick={handleRevisionClick}
-                        className="app-btn-secondary inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold"
+                        className="app-btn-secondary inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold"
                       >
-                        <RefreshCw className="h-3.5 w-3.5 text-amber-500" />
+                        <RefreshCw className="h-3.5 w-3.5" style={{ color: 'var(--ios-orange)' }} />
                         <span>{t(locale, 'inspector.requestRevision')}</span>
                       </button>
                     </div>
@@ -647,21 +643,28 @@ export function InspectorPanel({
               />
             </label>
 
-            {/* Approval Toggle */}
-            <label
-              className="flex cursor-pointer items-center gap-2.5 rounded-xl border p-3"
+            {/* Authentic iOS Approval Toggle Switch */}
+            <div
+              onClick={() => setDraft({ ...draft, requireApproval: !draft.requireApproval })}
+              role="switch"
+              aria-checked={draft.requireApproval}
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === ' ' || e.key === 'Enter') {
+                  e.preventDefault();
+                  setDraft({ ...draft, requireApproval: !draft.requireApproval });
+                }
+              }}
+              className="flex cursor-pointer items-center justify-between gap-3 rounded-[14px] border px-3.5 py-3 select-none"
               style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface-2)' }}
             >
-              <input
-                type="checkbox"
-                checked={draft.requireApproval}
-                onChange={(e) => setDraft({ ...draft, requireApproval: e.target.checked })}
-                className="h-4 w-4 accent-[var(--accent)]"
-              />
               <span className="font-medium" style={{ color: 'var(--text)' }}>
                 {t(locale, 'config.requireApproval')}
               </span>
-            </label>
+              <span className="ios-switch" data-checked={draft.requireApproval}>
+                <span className="ios-switch-thumb" />
+              </span>
+            </div>
 
             {/* Order + Save + Remove */}
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
@@ -699,7 +702,7 @@ export function InspectorPanel({
                 )}
                 <button
                   type="submit"
-                  className="app-btn-primary rounded-lg px-4 py-2 font-semibold"
+                  className="app-btn-primary rounded-full px-5 py-2 font-semibold"
                 >
                   {t(locale, 'config.save')}
                 </button>

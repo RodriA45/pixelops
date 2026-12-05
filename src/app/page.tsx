@@ -393,7 +393,7 @@ export default function HomePage() {
 
     const runner =
       mode === 'demo'
-        ? new DemoAgentRunner({ chunkDelayMs: 14, chunkSize: 20 })
+        ? new DemoAgentRunner({ chunkDelayMs: 36, chunkSize: 7 })
         : new ApiAgentRunner((provider) => keysRef.current[provider]);
 
     setActiveTab('live');

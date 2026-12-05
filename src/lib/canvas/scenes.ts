@@ -24,6 +24,7 @@ export interface SceneLoungeSpot {
   pos: NormPoint;
   facing: SceneFacing;
   floor: number;
+  activity?: 'coffee' | 'board' | 'relax';
 }
 
 export interface SceneDefinition {
@@ -43,68 +44,68 @@ export const SCENE_DEFINITIONS: Record<SceneId, SceneDefinition> = {
     imageUrl: '/scenes/tower.jpg',
     characterStyle: 'pixel-iso',
     themeMode: 'dark',
-    accentColor: '#38BDF8',
-    monitorGlowColor: 'rgba(56, 189, 248, 0.42)',
+    accentColor: '#0A84FF',
+    monitorGlowColor: 'rgba(56, 189, 248, 0.44)',
     seats: [
-      // Top floor (floor 2) — 2 workstations
+      // Floor 2 (Top — Server & Architecture Deck): 2 spacious desks
       {
         slot: 0,
-        seatPos: { x: 0.618, y: 0.376 },
-        handoffPos: { x: 0.562, y: 0.352 },
-        monitorPos: { x: 0.592, y: 0.324 },
-        facing: 'up',
+        seatPos: { x: 0.528, y: 0.276 },
+        handoffPos: { x: 0.470, y: 0.320 },
+        monitorPos: { x: 0.556, y: 0.218 },
+        facing: 'right',
         floor: 2,
       },
       {
         slot: 1,
-        seatPos: { x: 0.668, y: 0.336 },
-        handoffPos: { x: 0.610, y: 0.312 },
-        monitorPos: { x: 0.642, y: 0.286 },
-        facing: 'up',
+        seatPos: { x: 0.678, y: 0.312 },
+        handoffPos: { x: 0.605, y: 0.372 },
+        monitorPos: { x: 0.650, y: 0.262 },
+        facing: 'left',
         floor: 2,
       },
-      // Middle floor (floor 1) — 2 workstations
+      // Floor 1 (Middle — Whiteboard & Lead Deck): 1 spacious lead desk
       {
         slot: 2,
-        seatPos: { x: 0.590, y: 0.612 },
-        handoffPos: { x: 0.536, y: 0.590 },
-        monitorPos: { x: 0.562, y: 0.562 },
-        facing: 'up',
+        seatPos: { x: 0.650, y: 0.562 },
+        handoffPos: { x: 0.565, y: 0.605 },
+        monitorPos: { x: 0.626, y: 0.515 },
+        facing: 'left',
         floor: 1,
       },
+      // Floor 0 (Ground — Coffee Bar & Engineering Deck): 3 spacious desks
       {
         slot: 3,
-        seatPos: { x: 0.672, y: 0.556 },
-        handoffPos: { x: 0.618, y: 0.532 },
-        monitorPos: { x: 0.644, y: 0.502 },
-        facing: 'up',
-        floor: 1,
+        seatPos: { x: 0.506, y: 0.748 },
+        handoffPos: { x: 0.432, y: 0.798 },
+        monitorPos: { x: 0.478, y: 0.715 },
+        facing: 'left',
+        floor: 0,
       },
-      // Ground floor (floor 0) — 2 workstations
       {
         slot: 4,
-        seatPos: { x: 0.518, y: 0.870 },
-        handoffPos: { x: 0.478, y: 0.822 },
-        monitorPos: { x: 0.538, y: 0.800 },
-        facing: 'up',
+        seatPos: { x: 0.624, y: 0.802 },
+        handoffPos: { x: 0.668, y: 0.840 },
+        monitorPos: { x: 0.596, y: 0.758 },
+        facing: 'left',
         floor: 0,
       },
       {
         slot: 5,
-        seatPos: { x: 0.678, y: 0.774 },
-        handoffPos: { x: 0.628, y: 0.750 },
-        monitorPos: { x: 0.654, y: 0.720 },
-        facing: 'up',
+        seatPos: { x: 0.530, y: 0.862 },
+        handoffPos: { x: 0.455, y: 0.892 },
+        monitorPos: { x: 0.502, y: 0.812 },
+        facing: 'left',
         floor: 0,
       },
     ],
     loungeSpots: [
-      { pos: { x: 0.488, y: 0.292 }, facing: 'down', floor: 2 },
-      { pos: { x: 0.448, y: 0.558 }, facing: 'down', floor: 1 },
-      { pos: { x: 0.456, y: 0.785 }, facing: 'down', floor: 0 },
-      { pos: { x: 0.432, y: 0.312 }, facing: 'right', floor: 2 },
-      { pos: { x: 0.370, y: 0.518 }, facing: 'right', floor: 1 },
-      { pos: { x: 0.590, y: 0.725 }, facing: 'down', floor: 0 },
+      { pos: { x: 0.365, y: 0.795 }, facing: 'left', floor: 0, activity: 'coffee' },
+      { pos: { x: 0.495, y: 0.595 }, facing: 'right', floor: 1, activity: 'board' },
+      { pos: { x: 0.440, y: 0.328 }, facing: 'down', floor: 2, activity: 'relax' },
+      { pos: { x: 0.405, y: 0.618 }, facing: 'right', floor: 1, activity: 'relax' },
+      { pos: { x: 0.415, y: 0.848 }, facing: 'right', floor: 0, activity: 'coffee' },
+      { pos: { x: 0.558, y: 0.398 }, facing: 'down', floor: 2, activity: 'relax' },
     ],
   },
 
@@ -113,67 +114,67 @@ export const SCENE_DEFINITIONS: Record<SceneId, SceneDefinition> = {
     imageUrl: '/scenes/studio.jpg',
     characterStyle: 'pixel-topdown',
     themeMode: 'light',
-    accentColor: '#D95D39',
+    accentColor: '#007AFF',
     monitorGlowColor: 'rgba(125, 211, 252, 0.38)',
     seats: [
       // Upper row of 3 oak desks
       {
         slot: 0,
-        seatPos: { x: 0.286, y: 0.488 },
-        handoffPos: { x: 0.286, y: 0.578 },
-        monitorPos: { x: 0.286, y: 0.328 },
+        seatPos: { x: 0.286, y: 0.478 },
+        handoffPos: { x: 0.286, y: 0.580 },
+        monitorPos: { x: 0.286, y: 0.326 },
         facing: 'up',
         floor: 0,
       },
       {
         slot: 1,
-        seatPos: { x: 0.520, y: 0.488 },
-        handoffPos: { x: 0.520, y: 0.578 },
-        monitorPos: { x: 0.520, y: 0.328 },
+        seatPos: { x: 0.520, y: 0.478 },
+        handoffPos: { x: 0.520, y: 0.580 },
+        monitorPos: { x: 0.520, y: 0.326 },
         facing: 'up',
         floor: 0,
       },
       {
         slot: 2,
-        seatPos: { x: 0.754, y: 0.488 },
-        handoffPos: { x: 0.754, y: 0.578 },
-        monitorPos: { x: 0.754, y: 0.328 },
+        seatPos: { x: 0.754, y: 0.478 },
+        handoffPos: { x: 0.754, y: 0.580 },
+        monitorPos: { x: 0.754, y: 0.326 },
         facing: 'up',
         floor: 0,
       },
       // Lower row of 3 oak desks
       {
         slot: 3,
-        seatPos: { x: 0.286, y: 0.842 },
-        handoffPos: { x: 0.286, y: 0.578 },
-        monitorPos: { x: 0.286, y: 0.688 },
+        seatPos: { x: 0.286, y: 0.832 },
+        handoffPos: { x: 0.286, y: 0.580 },
+        monitorPos: { x: 0.286, y: 0.686 },
         facing: 'up',
         floor: 0,
       },
       {
         slot: 4,
-        seatPos: { x: 0.520, y: 0.842 },
-        handoffPos: { x: 0.520, y: 0.578 },
-        monitorPos: { x: 0.520, y: 0.688 },
+        seatPos: { x: 0.520, y: 0.832 },
+        handoffPos: { x: 0.520, y: 0.580 },
+        monitorPos: { x: 0.520, y: 0.686 },
         facing: 'up',
         floor: 0,
       },
       {
         slot: 5,
-        seatPos: { x: 0.754, y: 0.842 },
-        handoffPos: { x: 0.754, y: 0.578 },
-        monitorPos: { x: 0.754, y: 0.688 },
+        seatPos: { x: 0.754, y: 0.832 },
+        handoffPos: { x: 0.754, y: 0.580 },
+        monitorPos: { x: 0.754, y: 0.686 },
         facing: 'up',
         floor: 0,
       },
     ],
     loungeSpots: [
-      { pos: { x: 0.148, y: 0.420 }, facing: 'right', floor: 0 },
-      { pos: { x: 0.148, y: 0.635 }, facing: 'right', floor: 0 },
-      { pos: { x: 0.408, y: 0.305 }, facing: 'down', floor: 0 },
-      { pos: { x: 0.638, y: 0.305 }, facing: 'down', floor: 0 },
-      { pos: { x: 0.882, y: 0.480 }, facing: 'left', floor: 0 },
-      { pos: { x: 0.408, y: 0.578 }, facing: 'down', floor: 0 },
+      { pos: { x: 0.148, y: 0.425 }, facing: 'right', floor: 0, activity: 'coffee' },
+      { pos: { x: 0.148, y: 0.640 }, facing: 'right', floor: 0, activity: 'coffee' },
+      { pos: { x: 0.408, y: 0.305 }, facing: 'up', floor: 0, activity: 'board' },
+      { pos: { x: 0.638, y: 0.268 }, facing: 'up', floor: 0, activity: 'board' },
+      { pos: { x: 0.882, y: 0.490 }, facing: 'left', floor: 0, activity: 'relax' },
+      { pos: { x: 0.408, y: 0.582 }, facing: 'down', floor: 0, activity: 'relax' },
     ],
   },
 
@@ -182,68 +183,68 @@ export const SCENE_DEFINITIONS: Record<SceneId, SceneDefinition> = {
     imageUrl: '/scenes/loft.jpg',
     characterStyle: 'loft-editorial',
     themeMode: 'light',
-    accentColor: '#18181B',
-    monitorGlowColor: 'rgba(253, 230, 138, 0.35)',
+    accentColor: '#007AFF',
+    monitorGlowColor: 'rgba(253, 230, 138, 0.34)',
     seats: [
       // Left walnut desk pair
       {
         slot: 0,
-        seatPos: { x: 0.138, y: 0.862 },
-        handoffPos: { x: 0.105, y: 0.912 },
-        monitorPos: { x: 0.206, y: 0.758 },
+        seatPos: { x: 0.136, y: 0.858 },
+        handoffPos: { x: 0.088, y: 0.916 },
+        monitorPos: { x: 0.206, y: 0.756 },
         facing: 'right',
         floor: 0,
       },
       {
         slot: 1,
-        seatPos: { x: 0.312, y: 0.862 },
-        handoffPos: { x: 0.362, y: 0.912 },
-        monitorPos: { x: 0.242, y: 0.758 },
+        seatPos: { x: 0.312, y: 0.858 },
+        handoffPos: { x: 0.362, y: 0.916 },
+        monitorPos: { x: 0.242, y: 0.756 },
         facing: 'left',
         floor: 0,
       },
       // Center walnut desk pair
       {
         slot: 2,
-        seatPos: { x: 0.412, y: 0.862 },
-        handoffPos: { x: 0.362, y: 0.912 },
-        monitorPos: { x: 0.480, y: 0.758 },
+        seatPos: { x: 0.412, y: 0.858 },
+        handoffPos: { x: 0.362, y: 0.916 },
+        monitorPos: { x: 0.480, y: 0.756 },
         facing: 'right',
         floor: 0,
       },
       {
         slot: 3,
-        seatPos: { x: 0.588, y: 0.862 },
-        handoffPos: { x: 0.638, y: 0.912 },
-        monitorPos: { x: 0.518, y: 0.758 },
+        seatPos: { x: 0.588, y: 0.858 },
+        handoffPos: { x: 0.638, y: 0.916 },
+        monitorPos: { x: 0.518, y: 0.756 },
         facing: 'left',
         floor: 0,
       },
       // Right walnut desk pair
       {
         slot: 4,
-        seatPos: { x: 0.688, y: 0.862 },
-        handoffPos: { x: 0.638, y: 0.912 },
-        monitorPos: { x: 0.756, y: 0.758 },
+        seatPos: { x: 0.688, y: 0.858 },
+        handoffPos: { x: 0.638, y: 0.916 },
+        monitorPos: { x: 0.756, y: 0.756 },
         facing: 'right',
         floor: 0,
       },
       {
         slot: 5,
-        seatPos: { x: 0.862, y: 0.862 },
-        handoffPos: { x: 0.905, y: 0.912 },
-        monitorPos: { x: 0.792, y: 0.758 },
+        seatPos: { x: 0.864, y: 0.858 },
+        handoffPos: { x: 0.912, y: 0.916 },
+        monitorPos: { x: 0.792, y: 0.756 },
         facing: 'left',
         floor: 0,
       },
     ],
     loungeSpots: [
-      { pos: { x: 0.088, y: 0.912 }, facing: 'right', floor: 0 },
-      { pos: { x: 0.362, y: 0.912 }, facing: 'right', floor: 0 },
-      { pos: { x: 0.638, y: 0.912 }, facing: 'left', floor: 0 },
-      { pos: { x: 0.910, y: 0.912 }, facing: 'left', floor: 0 },
-      { pos: { x: 0.112, y: 0.912 }, facing: 'right', floor: 0 },
-      { pos: { x: 0.616, y: 0.912 }, facing: 'left', floor: 0 },
+      { pos: { x: 0.080, y: 0.916 }, facing: 'right', floor: 0, activity: 'coffee' },
+      { pos: { x: 0.362, y: 0.916 }, facing: 'right', floor: 0, activity: 'relax' },
+      { pos: { x: 0.638, y: 0.916 }, facing: 'left', floor: 0, activity: 'relax' },
+      { pos: { x: 0.918, y: 0.916 }, facing: 'left', floor: 0, activity: 'coffee' },
+      { pos: { x: 0.348, y: 0.916 }, facing: 'right', floor: 0, activity: 'relax' },
+      { pos: { x: 0.652, y: 0.916 }, facing: 'left', floor: 0, activity: 'relax' },
     ],
   },
 };
@@ -252,9 +253,9 @@ export const SCENE_LIST: SceneId[] = ['tower', 'studio', 'loft'];
 
 /**
  * Generates clean scene-aware walking waypoints from one normalized point to another:
- * - `loft`: walks cleanly along the flat studio floor (`y = 0.912`).
- * - `studio`: navigates via the main open aisles (`y = 0.578` / `y = 0.258`) so characters never step over desks.
- * - `tower`: climbs the real isometric staircases between floors 0, 1, and 2.
+ * - `loft`: walks cleanly along the flat studio floor (`y = 0.916`).
+ * - `studio`: navigates via the main open aisles (`y = 0.580` / `y = 0.268`) so characters never step over desks.
+ * - `tower`: climbs the wide open exterior staircases (left stairs for Floor 2<->1, right stairs for Floor 1<->0).
  */
 export function buildScenePath(
   sceneId: SceneId,
@@ -265,7 +266,7 @@ export function buildScenePath(
   if (dist < 0.01 && from.floor === to.floor) return [];
 
   if (sceneId === 'loft') {
-    const floorY = 0.912;
+    const floorY = 0.916;
     const pts: NormPoint[] = [];
     if (Math.abs(from.pos.y - floorY) > 0.01) {
       pts.push({ x: from.pos.x, y: floorY });
@@ -278,12 +279,10 @@ export function buildScenePath(
   }
 
   if (sceneId === 'studio') {
-    const midCorridorY = 0.578;
-    const topCorridorY = 0.258;
-    const corridorY =
-      from.pos.y < 0.34 && to.pos.y < 0.34 ? topCorridorY : midCorridorY;
+    const midCorridorY = 0.580;
+    const topCorridorY = 0.285;
+    const corridorY = from.pos.y < 0.34 && to.pos.y < 0.34 ? topCorridorY : midCorridorY;
 
-    // If going into/out of lower row, route cleanly via vertical aisle next to the desk
     const pts: NormPoint[] = [];
     const needsAisle = (p: NormPoint) => p.y > 0.66;
     const nearestAisleX = (x: number) => {
@@ -311,26 +310,29 @@ export function buildScenePath(
     return pts;
   }
 
-  // `tower`: route via real staircases between floors 0, 1, 2
+  // `tower`: climb open exterior staircases (left stairs: 2 <-> 1, right stairs: 1 <-> 0)
   const pts: NormPoint[] = [];
   let curFloor = from.floor;
-  const stair2Top = { x: 0.415, y: 0.382 };
-  const stair1Landing = { x: 0.362, y: 0.518 };
-  const stair1Lower = { x: 0.468, y: 0.642 };
-  const stair0Landing = { x: 0.515, y: 0.742 };
+  const stair2Top = { x: 0.295, y: 0.325 };
+  const stair2Mid = { x: 0.212, y: 0.448 };
+  const stair1Left = { x: 0.312, y: 0.595 };
+
+  const stair1Right = { x: 0.732, y: 0.605 };
+  const stair0Mid = { x: 0.798, y: 0.712 };
+  const stair0Right = { x: 0.692, y: 0.858 };
 
   while (curFloor !== to.floor) {
     if (curFloor === 2 && to.floor < 2) {
-      pts.push(stair2Top, stair1Landing);
+      pts.push(stair2Top, stair2Mid, stair1Left);
       curFloor = 1;
     } else if (curFloor === 1 && to.floor === 0) {
-      pts.push(stair1Lower, stair0Landing);
+      pts.push(stair1Right, stair0Mid, stair0Right);
       curFloor = 0;
     } else if (curFloor === 0 && to.floor > 0) {
-      pts.push(stair0Landing, stair1Lower);
+      pts.push(stair0Right, stair0Mid, stair1Right);
       curFloor = 1;
     } else if (curFloor === 1 && to.floor === 2) {
-      pts.push(stair1Landing, stair2Top);
+      pts.push(stair1Left, stair2Mid, stair2Top);
       curFloor = 2;
     }
   }
@@ -385,16 +387,14 @@ export function hitTestScene(
   sceneId: SceneId,
   agents: SceneAgentHitBox[]
 ): CanvasHitTarget {
-  // 1. Check direct agent hits first
   for (const agent of agents) {
     const dx = Math.abs(normX - agent.x);
-    const dy = Math.abs(normY - (agent.y - 0.03));
+    const dy = Math.abs(normY - (agent.y - 0.035));
     if (dx <= 0.045 && dy <= 0.075) {
       return { type: 'agent', agentId: agent.agentId };
     }
   }
 
-  // 2. Check desk seats (occupied selects that agent, empty opens hire modal)
   const occupiedSlots = new Map<DeskSlot, string>();
   for (const a of agents) {
     occupiedSlots.set(a.deskSlot, a.agentId);

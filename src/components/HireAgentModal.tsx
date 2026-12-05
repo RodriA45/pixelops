@@ -167,30 +167,37 @@ export function HireAgentModal({
               />
             </label>
 
-            <label
-              className="flex cursor-pointer items-center gap-2.5 rounded-xl border p-3"
+            <div
+              onClick={() => setDraft({ ...draft, requireApproval: !draft.requireApproval })}
+              role="switch"
+              aria-checked={draft.requireApproval}
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === ' ' || e.key === 'Enter') {
+                  e.preventDefault();
+                  setDraft({ ...draft, requireApproval: !draft.requireApproval });
+                }
+              }}
+              className="flex cursor-pointer items-center justify-between gap-3 rounded-[14px] border px-3.5 py-3 select-none"
               style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface-2)' }}
             >
-              <input
-                type="checkbox"
-                checked={draft.requireApproval}
-                onChange={(e) => setDraft({ ...draft, requireApproval: e.target.checked })}
-                className="h-4 w-4 accent-[var(--accent)]"
-              />
               <span style={{ color: 'var(--text)' }}>{t(locale, 'config.requireApproval')}</span>
-            </label>
+              <span className="ios-switch" data-checked={draft.requireApproval}>
+                <span className="ios-switch-thumb" />
+              </span>
+            </div>
 
             <div className="flex justify-end gap-2 pt-1">
               <button
                 type="button"
                 onClick={onClose}
-                className="app-btn-secondary rounded-xl px-3.5 py-2 font-medium"
+                className="app-btn-secondary rounded-full px-4 py-2 font-medium"
               >
                 {t(locale, 'common.cancel')}
               </button>
               <button
                 type="submit"
-                className="app-btn-primary rounded-xl px-4 py-2 font-semibold"
+                className="app-btn-primary rounded-full px-5 py-2 font-semibold"
               >
                 {t(locale, 'hire.submit')}
               </button>

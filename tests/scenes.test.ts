@@ -43,7 +43,7 @@ describe('Multi-scene office geometry & routing', () => {
       { pos: leftSeat.seatPos, floor: 0 },
       { pos: rightSeat.seatPos, floor: 0 }
     );
-    expect(path.some((p) => p.y === 0.912)).toBe(true);
+    expect(path.some((p) => p.y === 0.916)).toBe(true);
     expect(path[path.length - 1]).toEqual(rightSeat.seatPos);
   });
 
