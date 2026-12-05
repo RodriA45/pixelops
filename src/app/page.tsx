@@ -1,9 +1,24 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, Building2, CheckCircle2, FileText, KeyRound, Radio, Settings, X } from 'lucide-react';
+import {
+  AlertCircle,
+  Building2,
+  CheckCircle2,
+  FileText,
+  KeyRound,
+  PanelRightClose,
+  PanelRightOpen,
+  Play,
+  Plus,
+  Radio,
+  Settings,
+  Square,
+  X,
+} from 'lucide-react';
 import type {
   AgentConfig,
+  AvatarId,
   DeskSlot,
   Locale,
   OfficeConfig,
@@ -35,7 +50,10 @@ import { EventBus, WorkflowOrchestrator } from '@/lib/orchestrator';
 import { DemoAgentRunner } from '@/lib/runner';
 import { ApiAgentRunner } from '@/lib/api-runner';
 import { TopBar } from '@/components/TopBar';
-import { OfficeCanvas } from '@/components/OfficeCanvas';
+import {
+  OfficeViewport3D,
+  type OfficeViewport3DHandle,
+} from '@/components/OfficeViewport3D';
 import { PipelineStrip } from '@/components/PipelineStrip';
 import { InspectorPanel, type InspectorTab } from '@/components/InspectorPanel';
 import { ApiKeysModal } from '@/components/ApiKeysModal';
@@ -50,6 +68,15 @@ interface ToastNotice {
 
 type MobileTab = 'office' | InspectorTab;
 
+const AVATAR_DOCK_BG: Record<AvatarId, string> = {
+  cobalt: '#60a5fa',
+  emerald: '#6ee7b7',
+  amber: '#fcd34d',
+  violet: '#c4b5fd',
+  rose: '#fda4af',
+  slate: '#93c5fd',
+};
+
 export default function HomePage() {
   const [locale, setLocale] = useState<Locale>('es');
   const [scene, setScene] = useState<SceneId>('tower');
@@ -63,6 +90,7 @@ export default function HomePage() {
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>('dev-architect');
   const [activeTab, setActiveTab] = useState<InspectorTab>('live');
   const [mobileTab, setMobileTab] = useState<MobileTab>('office');
+  const [drawerOpen, setDrawerOpen] = useState<boolean>(true);
   const [run, setRun] = useState<WorkflowRun | null>(null);
   const [runsHistory, setRunsHistory] = useState<WorkflowRun[]>([]);
 
@@ -81,6 +109,7 @@ export default function HomePage() {
   const [toast, setToast] = useState<ToastNotice | null>(null);
 
   const bus = useMemo(() => new EventBus(), []);
+  const viewport3DRef = useRef<OfficeViewport3DHandle | null>(null);
   const orchestratorRef = useRef<WorkflowOrchestrator | null>(null);
   const repoRef = useRef<LocalStorageRepository | null>(null);
   const keyStoreRef = useRef<ApiKeyStore | null>(null);
@@ -135,6 +164,11 @@ export default function HomePage() {
       setMobileTab('office');
     }
 
+    const urlDrawer = params.get('drawer');
+    if (urlDrawer === '0' || urlDrawer === 'false') {
+      setDrawerOpen(false);
+    }
+
     const repo = new LocalStorageRepository(local, savedLoc);
     repoRef.current = repo;
     const loadedOffices = repo.listOffices();
@@ -160,9 +194,7 @@ export default function HomePage() {
       .then((data: ProviderEnvStatus | null) => {
         if (data) setEnvStatus(data);
       })
-      .catch(() => {
-        // Ignore status check error
-      });
+      .catch(() => {});
   }, []);
 
   // Subscribe to orchestrator updates + auto-focus active agent
@@ -189,6 +221,7 @@ export default function HomePage() {
       ) {
         setSelectedAgentId(event.agentId);
         setActiveTab('live');
+        setDrawerOpen(true);
       }
     });
 
@@ -197,6 +230,17 @@ export default function HomePage() {
       unsubEvents();
     };
   }, [bus]);
+
+  // Escape returns 3D camera to panoramic overview
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !keysModalOpen && !historyModalOpen && !hireModalOpen) {
+        viewport3DRef.current?.flyToPreset('overview');
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [keysModalOpen, historyModalOpen, hireModalOpen]);
 
   const activeOffice = useMemo(
     () => offices.find((o) => o.id === activeOfficeId) ?? offices[0],
@@ -227,7 +271,6 @@ export default function HomePage() {
     document.documentElement.lang = nextLocale;
     saveLocale(getSafeBrowserStorage('local'), nextLocale);
 
-    // Localize built-in templates if their names match the previous seeded names
     const prevSeeded = createSeededOffices(locale);
     const nextSeeded = createSeededOffices(nextLocale);
     const nextMap = new Map(nextSeeded.map((o) => [o.id, o]));
@@ -322,6 +365,7 @@ export default function HomePage() {
     setActiveOfficeId(created.id);
     setSelectedAgentId(firstAgent.id);
     setActiveTab('config');
+    setDrawerOpen(true);
   };
 
   const handleDuplicateOffice = () => {
@@ -401,7 +445,6 @@ export default function HomePage() {
     if (!activeOffice || !missionPrompt.trim()) return;
 
     if (mode === 'real') {
-      // Check every agent's resolved provider has either a BYOK key or server env key
       const missingProviders = new Set<ProviderId>();
       for (const agent of activeOffice.agents) {
         const { provider } = resolveAgentModel(activeOffice, agent);
@@ -428,6 +471,7 @@ export default function HomePage() {
         : new ApiAgentRunner((provider) => keysRef.current[provider]);
 
     setActiveTab('live');
+    setDrawerOpen(true);
     try {
       await orchestratorRef.current?.start(activeOffice, missionPrompt, runner, mode, locale);
     } catch (err) {
@@ -446,6 +490,7 @@ export default function HomePage() {
     });
     setSelectedAgentId(agent.id);
     setActiveTab('config');
+    setDrawerOpen(true);
   };
 
   const handleUpdateAgent = (updatedAgent: AgentConfig) => {
@@ -505,17 +550,47 @@ export default function HomePage() {
     }
   };
 
-  const isRunActiveOrWaiting =
-    run?.status === 'running' || run?.status === 'waiting_approval';
-  const hasDeliverables = Boolean(run?.steps.some((s) => s.output.trim().length > 0));
+  const handleFocusAgent = (agentId: string) => {
+    setSelectedAgentId(agentId);
+    setDrawerOpen(true);
+    viewport3DRef.current?.flyToAgent(agentId);
+  };
+
+  const handleOpenHireModal = (slot?: DeskSlot) => {
+    if (!activeOffice) return;
+    const used = new Set(activeOffice.agents.map((a) => a.deskSlot));
+    const free = slot ?? ([0, 1, 2, 3, 4, 5] as DeskSlot[]).find((s) => !used.has(s));
+    if (free !== undefined) {
+      setHireModalDesk(free);
+      setHireModalOpen(true);
+    }
+  };
 
   if (!activeOffice) return null;
+
+  const sortedAgents = [...activeOffice.agents].sort((a, b) => a.order - b.order);
+  const isBusy = run?.status === 'running' || run?.status === 'waiting_approval';
+  const hasDeliverables = Boolean(run?.steps.some((s) => s.output.trim().length > 0));
+  const canHire = activeOffice.agents.length < 6;
+  const hasExamplePrompt =
+    activeOffice.templateKey === 'dev-squad' || activeOffice.templateKey === 'research-studio';
+
+  const getStepStatusForAgent = (agentId: string) => {
+    if (!run || run.status === 'cancelled') return 'idle' as const;
+    const step = run.steps.find((s) => s.agentId === agentId);
+    if (!step) return 'idle' as const;
+    if (step.status === 'running') return 'working' as const;
+    if (step.status === 'waiting_approval') return 'waiting_approval' as const;
+    if (step.status === 'approved') return 'completed' as const;
+    if (step.status === 'error') return 'error' as const;
+    return 'idle' as const;
+  };
 
   return (
     <div
       data-theme={theme}
       data-scene={scene}
-      className="flex min-h-dvh w-full flex-col overflow-x-hidden lg:h-dvh lg:overflow-hidden"
+      className="flex h-dvh w-full flex-col overflow-hidden"
       style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}
     >
       <TopBar
@@ -539,16 +614,16 @@ export default function HomePage() {
         onOpenHistory={() => setHistoryModalOpen(true)}
       />
 
-      {/* Toast Notification Banner */}
+      {/* Floating Toast Notification */}
       {toast && (
-        <div className="mx-auto mt-3 w-full max-w-[1780px] px-4 sm:px-7">
+        <div className="pointer-events-none fixed inset-x-0 top-16 z-40 mx-auto max-w-xl px-4">
           <div
-            className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium shadow-sm ${
+            className={`pointer-events-auto flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium shadow-xl backdrop-blur-xl ${
               toast.kind === 'error'
-                ? 'border-rose-500/35 bg-rose-500/10 text-rose-500'
+                ? 'border-rose-500/40 bg-rose-950/90 text-rose-100'
                 : toast.kind === 'success'
-                  ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-500'
-                  : 'border-sky-500/35 bg-sky-500/10 text-sky-500'
+                  ? 'border-emerald-500/40 bg-emerald-950/90 text-emerald-100'
+                  : 'border-sky-500/40 bg-slate-900/90 text-sky-100'
             }`}
           >
             <div className="flex items-center gap-2">
@@ -557,7 +632,7 @@ export default function HomePage() {
               ) : (
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
               )}
-              <span style={{ color: 'var(--text)' }}>{toast.message}</span>
+              <span>{toast.message}</span>
             </div>
             <div className="flex items-center gap-2">
               {toast.action && (
@@ -576,7 +651,7 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => setToast(null)}
-                className="rounded-md p-1 transition hover:bg-black/10"
+                className="rounded-md p-1 hover:bg-white/10"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -585,50 +660,246 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* Main Responsive Split Workspace */}
-      <main className="mx-auto grid w-full max-w-[1780px] min-h-0 flex-1 grid-cols-1 gap-4 px-3.5 pb-[76px] pt-3.5 sm:gap-4 sm:p-5 lg:grid-cols-12 lg:overflow-hidden lg:px-6 lg:py-3.5">
-        <section
-          className={`min-h-0 min-w-0 lg:col-span-7 lg:h-full xl:col-span-8 ${
+      {/* Full-Viewport 3D Command Workspace */}
+      <main className="relative min-h-0 flex-1 overflow-hidden">
+        {/* 100% Full-Screen Interactive WebGL 3D Office */}
+        <div
+          className={`h-full w-full ${
             mobileTab === 'office' ? 'block' : 'hidden lg:block'
           }`}
         >
-          <OfficeCanvas
+          <OfficeViewport3D
+            ref={viewport3DRef}
             office={activeOffice}
             scene={scene}
+            theme={theme}
             locale={locale}
             bus={bus}
             run={run}
             selectedAgentId={selectedAgentId}
             missionPrompt={missionPrompt}
             onSceneChange={handleSceneChange}
-            onMissionPromptChange={setMissionPrompt}
-            onUseExamplePrompt={() => {
-              if (
-                activeOffice.templateKey === 'dev-squad' ||
-                activeOffice.templateKey === 'research-studio'
-              ) {
-                setMissionPrompt(getExamplePrompt(activeOffice.templateKey, locale));
-              }
-            }}
-            onLaunch={handleLaunch}
-            onCancel={() => orchestratorRef.current?.cancel()}
             onSelectAgent={(id) => {
               setSelectedAgentId(id);
+              setDrawerOpen(true);
             }}
-            onSelectEmptyDesk={(slot) => {
-              setHireModalDesk(slot);
-              setHireModalOpen(true);
-            }}
+            onSelectEmptyDesk={(slot) => handleOpenHireModal(slot)}
           />
-        </section>
+        </div>
 
-        <section
-          className={`min-h-0 min-w-0 space-y-3 lg:col-span-5 lg:h-full lg:space-y-0 xl:col-span-4 ${
-            mobileTab !== 'office' ? 'block' : 'hidden lg:block'
+        {/* Desktop Floating Drawer Toggle Pill (when inspector is collapsed) */}
+        {!drawerOpen && (
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            className="app-card absolute right-4 top-16 z-20 hidden items-center gap-2 rounded-[12px] px-3.5 py-2 text-xs font-semibold shadow-xl lg:inline-flex"
+            style={{ color: 'var(--text)' }}
+          >
+            <PanelRightOpen className="h-4 w-4" style={{ color: 'var(--accent)' }} />
+            <span>{locale === 'es' ? 'Abrir panel' : 'Open panel'}</span>
+          </button>
+        )}
+
+        {/* Desktop Floating Glass Inspector Drawer (Slides cleanly over right side of 3D world) */}
+        <aside
+          className={`absolute bottom-4 right-4 top-16 z-20 hidden w-[410px] flex-col transition-transform duration-200 xl:w-[445px] lg:flex ${
+            drawerOpen ? 'translate-x-0' : 'pointer-events-none translate-x-[115%]'
           }`}
         >
-          {/* Mobile Shared Agent Pipeline Strip when inspecting Live / Deliverables / Config */}
-          <div className="lg:hidden">
+          <div className="relative flex h-full min-h-0 flex-col">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(false)}
+              title={locale === 'es' ? 'Ocultar panel para ver 3D completo' : 'Hide panel'}
+              className="app-btn-secondary absolute -left-10 top-2.5 z-30 inline-flex h-8 w-8 items-center justify-center rounded-[10px] shadow-lg backdrop-blur-xl"
+            >
+              <PanelRightClose className="h-4 w-4" />
+            </button>
+
+            <InspectorPanel
+              office={activeOffice}
+              locale={locale}
+              run={run}
+              selectedAgentId={selectedAgentId}
+              activeTab={activeTab}
+              onTabChange={(tab) => {
+                setActiveTab(tab);
+                setMobileTab(tab);
+              }}
+              onApprove={() => {
+                void orchestratorRef.current?.approve();
+              }}
+              onRequestRevision={(fb) => {
+                void orchestratorRef.current?.requestRevision(fb);
+              }}
+              onRetryStep={() => {
+                void orchestratorRef.current?.retryCurrentStep();
+              }}
+              canRetryStep={orchestratorRef.current?.canRetryCurrentStep() ?? false}
+              onUpdateAgent={handleUpdateAgent}
+              onMoveAgent={handleMoveAgent}
+              onRemoveAgent={handleRemoveAgent}
+              onUpdateOfficeDefaults={handleUpdateOfficeDefaults}
+            />
+          </div>
+        </aside>
+
+        {/* Floating Bottom Command Bar + macOS Agent Dock (David Chavarin style!) */}
+        <div
+          className={`pointer-events-none absolute inset-x-0 bottom-[66px] z-20 flex flex-col items-center gap-2.5 px-3 lg:bottom-4 lg:items-start lg:px-5 ${
+            mobileTab === 'office' ? 'flex' : 'hidden lg:flex'
+          } ${drawerOpen ? 'lg:pr-[440px] xl:pr-[480px]' : ''}`}
+        >
+          {/* Floating Mission Composer Pill */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!isBusy) void handleLaunch();
+            }}
+            className="app-card pointer-events-auto flex w-full max-w-[780px] flex-col gap-2 rounded-[16px] px-3.5 py-2.5 shadow-2xl sm:flex-row sm:items-center"
+          >
+            <input
+              type="text"
+              value={missionPrompt}
+              onChange={(e) => setMissionPrompt(e.target.value)}
+              placeholder={t(locale, 'canvas.missionPlaceholder')}
+              disabled={isBusy}
+              className="min-w-0 flex-1 bg-transparent px-1 py-1 text-[13px] outline-none placeholder:text-[var(--muted)] disabled:opacity-60 sm:text-sm"
+              style={{ color: 'var(--text)' }}
+            />
+            <div className="flex shrink-0 items-center justify-end gap-2">
+              {hasExamplePrompt && (
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => {
+                    if (
+                      activeOffice.templateKey === 'dev-squad' ||
+                      activeOffice.templateKey === 'research-studio'
+                    ) {
+                      setMissionPrompt(getExamplePrompt(activeOffice.templateKey, locale));
+                    }
+                  }}
+                  className="app-btn-secondary rounded-[10px] px-3 py-1.5 text-xs font-medium disabled:opacity-50"
+                >
+                  {t(locale, 'canvas.useExample')}
+                </button>
+              )}
+
+              {isBusy ? (
+                <button
+                  type="button"
+                  onClick={() => orchestratorRef.current?.cancel()}
+                  className="inline-flex items-center gap-1.5 rounded-[10px] px-4 py-1.5 text-xs font-semibold text-white"
+                  style={{ backgroundColor: 'var(--ios-red)' }}
+                >
+                  <Square className="h-3.5 w-3.5 fill-current" />
+                  <span>{t(locale, 'canvas.cancel')}</span>
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={!missionPrompt.trim()}
+                  className="app-btn-primary inline-flex items-center gap-1.5 rounded-[10px] px-4 py-1.5 text-xs font-semibold disabled:opacity-50"
+                >
+                  <Play className="h-3 w-3 fill-current" />
+                  <span>{t(locale, 'canvas.launch')}</span>
+                </button>
+              )}
+            </div>
+          </form>
+
+          {/* macOS-Style Floating Agent Avatar Dock */}
+          <div className="app-card pointer-events-auto flex max-w-full items-center gap-1.5 overflow-x-auto rounded-[18px] px-2.5 py-2 shadow-2xl">
+            {sortedAgents.map((agent) => {
+              const st = getStepStatusForAgent(agent.id);
+              const selected = agent.id === selectedAgentId;
+              const dotColor =
+                st === 'working'
+                  ? 'bg-sky-400 animate-pulse'
+                  : st === 'waiting_approval'
+                    ? 'bg-amber-400 animate-bounce'
+                    : st === 'completed'
+                      ? 'bg-emerald-400'
+                      : st === 'error'
+                        ? 'bg-rose-500'
+                        : null;
+
+              return (
+                <button
+                  key={agent.id}
+                  type="button"
+                  onClick={() => handleFocusAgent(agent.id)}
+                  className="group relative flex shrink-0 items-center gap-2 rounded-[12px] border px-2.5 py-1.5 text-left transition-transform hover:-translate-y-0.5 active:scale-95"
+                  style={
+                    selected
+                      ? {
+                          backgroundColor: 'var(--accent-soft)',
+                          borderColor: 'var(--accent)',
+                        }
+                      : {
+                          backgroundColor: 'var(--surface-2)',
+                          borderColor: 'var(--border)',
+                        }
+                  }
+                >
+                  <span
+                    className="relative h-8 w-8 shrink-0 overflow-hidden rounded-[9px] border"
+                    style={{
+                      backgroundColor: AVATAR_DOCK_BG[agent.avatarId] ?? '#60a5fa',
+                      borderColor: 'rgba(255,255,255,0.22)',
+                    }}
+                  >
+                    <img
+                      src={`/sprites/${agent.avatarId}-portrait.png`}
+                      alt={agent.name}
+                      className="h-full w-full object-contain object-bottom"
+                    />
+                    {dotColor && (
+                      <span
+                        className={`absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-slate-950 ${dotColor}`}
+                      />
+                    )}
+                  </span>
+                  <div className="min-w-0 pr-1">
+                    <div
+                      className="truncate text-xs font-semibold leading-tight"
+                      style={{ color: 'var(--text)' }}
+                    >
+                      {agent.name}
+                    </div>
+                    <div
+                      className="truncate text-[10px] leading-tight"
+                      style={{ color: 'var(--muted)' }}
+                    >
+                      {agent.role}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+
+            {canHire && (
+              <button
+                type="button"
+                onClick={() => handleOpenHireModal()}
+                className="app-btn-secondary inline-flex h-11 shrink-0 items-center gap-1.5 rounded-[12px] px-3 text-xs font-semibold"
+              >
+                <Plus className="h-4 w-4" style={{ color: 'var(--accent)' }} />
+                <span className="hidden sm:inline">{t(locale, 'topbar.hireShort')}</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Mobile Full-Height Inspector View (< lg when not on 'office' tab) */}
+        <div
+          className={`absolute inset-0 z-20 flex flex-col gap-3 overflow-y-auto px-3.5 pb-[76px] pt-3.5 lg:hidden ${
+            mobileTab !== 'office' ? 'flex' : 'hidden'
+          }`}
+          style={{ backgroundColor: 'var(--bg)' }}
+        >
+          <div className="shrink-0">
             <PipelineStrip
               agents={activeOffice.agents}
               run={run}
@@ -636,33 +907,34 @@ export default function HomePage() {
               onSelectAgent={(id) => setSelectedAgentId(id)}
             />
           </div>
-
-          <InspectorPanel
-            office={activeOffice}
-            locale={locale}
-            run={run}
-            selectedAgentId={selectedAgentId}
-            activeTab={activeTab}
-            onTabChange={(tab) => {
-              setActiveTab(tab);
-              setMobileTab(tab);
-            }}
-            onApprove={() => {
-              void orchestratorRef.current?.approve();
-            }}
-            onRequestRevision={(fb) => {
-              void orchestratorRef.current?.requestRevision(fb);
-            }}
-            onRetryStep={() => {
-              void orchestratorRef.current?.retryCurrentStep();
-            }}
-            canRetryStep={orchestratorRef.current?.canRetryCurrentStep() ?? false}
-            onUpdateAgent={handleUpdateAgent}
-            onMoveAgent={handleMoveAgent}
-            onRemoveAgent={handleRemoveAgent}
-            onUpdateOfficeDefaults={handleUpdateOfficeDefaults}
-          />
-        </section>
+          <div className="min-h-0 flex-1">
+            <InspectorPanel
+              office={activeOffice}
+              locale={locale}
+              run={run}
+              selectedAgentId={selectedAgentId}
+              activeTab={activeTab}
+              onTabChange={(tab) => {
+                setActiveTab(tab);
+                setMobileTab(tab);
+              }}
+              onApprove={() => {
+                void orchestratorRef.current?.approve();
+              }}
+              onRequestRevision={(fb) => {
+                void orchestratorRef.current?.requestRevision(fb);
+              }}
+              onRetryStep={() => {
+                void orchestratorRef.current?.retryCurrentStep();
+              }}
+              canRetryStep={orchestratorRef.current?.canRetryCurrentStep() ?? false}
+              onUpdateAgent={handleUpdateAgent}
+              onMoveAgent={handleMoveAgent}
+              onRemoveAgent={handleRemoveAgent}
+              onUpdateOfficeDefaults={handleUpdateOfficeDefaults}
+            />
+          </div>
+        </div>
       </main>
 
       {/* Mobile Native-Style Bottom Tab Navigation (< lg) */}
@@ -687,7 +959,7 @@ export default function HomePage() {
               id: 'live' as const,
               label: t(locale, 'inspector.tabLive'),
               icon: Radio,
-              dot: isRunActiveOrWaiting,
+              dot: isBusy,
             },
             {
               id: 'deliverables' as const,
@@ -772,6 +1044,7 @@ export default function HomePage() {
           orchestratorRef.current?.loadHistoricalRun(historical);
           setActiveTab('deliverables');
           setMobileTab('deliverables');
+          setDrawerOpen(true);
         }}
         onDeleteRun={(runId) => {
           const next = repoRef.current?.deleteRun(runId);
