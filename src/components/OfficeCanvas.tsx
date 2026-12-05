@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Play, Sparkles, Square, UserPlus } from 'lucide-react';
+import { GripVertical, Play, Plus, Square } from 'lucide-react';
 import type {
   AgentConfig,
   DeskSlot,
@@ -13,9 +13,9 @@ import type {
 } from '@/lib/types';
 import { t, type I18nKey } from '@/lib/i18n';
 import { MultiSceneOfficeEngine } from '@/lib/canvas/scene-engine';
+import { SCENE_LIST } from '@/lib/canvas/scenes';
 import type { CanvasHitTarget } from '@/lib/canvas/office-map';
 import type { EventBus } from '@/lib/orchestrator';
-import { AVATAR_PALETTES } from '@/lib/canvas/sprites';
 
 interface OfficeCanvasProps {
   office: OfficeConfig;
@@ -25,6 +25,7 @@ interface OfficeCanvasProps {
   run: WorkflowRun | null;
   selectedAgentId: string | null;
   missionPrompt: string;
+  onSceneChange: (scene: SceneId) => void;
   onMissionPromptChange: (value: string) => void;
   onUseExamplePrompt: () => void;
   onLaunch: () => void;
@@ -41,6 +42,7 @@ export function OfficeCanvas({
   run,
   selectedAgentId,
   missionPrompt,
+  onSceneChange,
   onMissionPromptChange,
   onUseExamplePrompt,
   onLaunch,
@@ -145,19 +147,19 @@ export function OfficeCanvas({
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-3.5">
-      {/* iOS Frosted Glass Illustrated Office Card */}
-      <div className="app-card overflow-hidden rounded-[22px]">
+    <div className="flex min-w-0 flex-col gap-3">
+      {/* Main Illustrated Office Stage Card */}
+      <div className="app-card overflow-hidden rounded-[18px]">
         <div className="relative w-full overflow-hidden">
           <canvas
             ref={canvasRef}
             className="block aspect-[1264/848] w-full object-contain"
           />
 
-          {/* iOS Dynamic-Pill Floating Corner HUDs */}
-          <div className="pointer-events-none absolute inset-x-3.5 top-3.5 flex items-start justify-between gap-2">
+          {/* Top Floating Frosted Glass HUDs */}
+          <div className="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-2">
             <div
-              className="pointer-events-auto flex max-w-[70%] items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs shadow-sm backdrop-blur-xl"
+              className="pointer-events-auto flex max-w-[70%] items-center gap-2 rounded-[10px] border px-3 py-1.5 text-xs shadow-sm backdrop-blur-xl"
               style={{
                 backgroundColor: 'var(--hud-bg)',
                 borderColor: 'var(--hud-border)',
@@ -171,7 +173,7 @@ export function OfficeCanvas({
                 }}
               />
               <span className="truncate font-semibold">{office.name}</span>
-              <span className="hidden truncate opacity-65 xl:inline">· {office.description}</span>
+              <span className="hidden truncate opacity-70 xl:inline">· {office.description}</span>
             </div>
 
             {canHire && (
@@ -182,17 +184,58 @@ export function OfficeCanvas({
                   const free = ([0, 1, 2, 3, 4, 5] as DeskSlot[]).find((s) => !used.has(s));
                   if (free !== undefined) onSelectEmptyDesk(free);
                 }}
-                className="pointer-events-auto inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold shadow-sm backdrop-blur-xl transition active:scale-95"
+                className="pointer-events-auto inline-flex shrink-0 items-center gap-1.5 rounded-[10px] border px-3 py-1.5 text-xs font-medium shadow-sm backdrop-blur-xl transition-transform hover:brightness-110 active:scale-95"
                 style={{
                   backgroundColor: 'var(--hud-bg)',
                   borderColor: 'var(--hud-border)',
                   color: 'var(--hud-text)',
                 }}
               >
-                <UserPlus className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
+                <Plus className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">{t(locale, 'topbar.hireAgent')}</span>
               </button>
             )}
+          </div>
+
+          {/* Bottom-Right Floating Scene Switcher (Torre | Estudio | Loft) */}
+          <div
+            className="absolute bottom-3 right-3 inline-flex items-center rounded-[10px] border p-0.5 text-xs shadow-md backdrop-blur-xl"
+            aria-label={t(locale, 'scene.label')}
+            style={{
+              backgroundColor: 'var(--hud-bg)',
+              borderColor: 'var(--hud-border)',
+            }}
+          >
+            {SCENE_LIST.map((id, idx) => {
+              const active = scene === id;
+              return (
+                <React.Fragment key={id}>
+                  <button
+                    type="button"
+                    onClick={() => onSceneChange(id)}
+                    className={`rounded-[7px] px-3 py-1 text-xs font-medium ${
+                      active ? 'font-semibold shadow-sm' : 'opacity-75 hover:opacity-100'
+                    }`}
+                    style={
+                      active
+                        ? {
+                            backgroundColor: 'var(--hud-active-bg)',
+                            color: 'var(--hud-text)',
+                          }
+                        : { color: 'var(--hud-text)' }
+                    }
+                  >
+                    {t(locale, `scene.${id}` as I18nKey)}
+                  </button>
+                  {idx < SCENE_LIST.length - 1 && (
+                    <span
+                      className="h-3.5 w-px opacity-25"
+                      style={{ backgroundColor: 'var(--hud-text)' }}
+                    />
+                  )}
+                </React.Fragment>
+              );
+            })}
           </div>
 
           {/* Hover Tooltip */}
@@ -223,71 +266,69 @@ export function OfficeCanvas({
             </div>
           )}
         </div>
-
-        {/* Clean Pipeline Roster Strip */}
-        <div
-          className="flex items-center gap-1.5 overflow-x-auto border-t px-3.5 py-2.5"
-          style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
-        >
-          {sortedAgents.map((agent, idx) => {
-            const st = getStepStatusForAgent(agent);
-            const selected = agent.id === selectedAgentId;
-            const palette = AVATAR_PALETTES[agent.avatarId] ?? AVATAR_PALETTES.cobalt;
-            const dotColor =
-              st === 'working'
-                ? 'bg-sky-500 animate-pulse'
-                : st === 'waiting_approval'
-                  ? 'bg-amber-500 animate-bounce'
-                  : st === 'completed'
-                    ? 'bg-emerald-500'
-                    : st === 'error'
-                      ? 'bg-rose-500'
-                      : 'bg-zinc-400/50';
-
-            return (
-              <React.Fragment key={agent.id}>
-                <button
-                  type="button"
-                  onClick={() => onSelectAgent(agent.id)}
-                  className="inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-xs transition active:scale-95"
-                  style={
-                    selected
-                      ? {
-                          backgroundColor: 'var(--accent-soft)',
-                          borderColor: 'var(--accent)',
-                          color: 'var(--text)',
-                        }
-                      : {
-                          backgroundColor: 'var(--surface-2)',
-                          borderColor: 'var(--border)',
-                          color: 'var(--text-2)',
-                        }
-                  }
-                >
-                  <span
-                    className="h-2.5 w-2.5 rounded-full"
-                    style={{ backgroundColor: palette.shirt }}
-                  />
-                  <span className="font-semibold">{agent.name}</span>
-                  <span className="hidden text-[11px] sm:inline" style={{ color: 'var(--muted)' }}>
-                    {agent.role}
-                  </span>
-                  <span className={`h-1.5 w-1.5 rounded-full ${dotColor}`} />
-                </button>
-                {idx < sortedAgents.length - 1 && (
-                  <span className="shrink-0 font-mono text-[11px]" style={{ color: 'var(--muted)' }}>
-                    →
-                  </span>
-                )}
-              </React.Fragment>
-            );
-          })}
-        </div>
       </div>
 
-      {/* iOS Mission Composer Card */}
-      <form onSubmit={handleSubmit} className="app-card rounded-[22px] p-3.5">
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end">
+      {/* Stacked Pipeline Cards Bar (Matches Mockup) */}
+      <div className="app-card flex items-center gap-2 overflow-x-auto rounded-[16px] px-3 py-2.5">
+        <GripVertical className="h-4 w-4 shrink-0 opacity-35" style={{ color: 'var(--muted)' }} />
+
+        {sortedAgents.map((agent, idx) => {
+          const st = getStepStatusForAgent(agent);
+          const selected = agent.id === selectedAgentId;
+          const dotColor =
+            st === 'working'
+              ? 'bg-sky-500 animate-pulse'
+              : st === 'waiting_approval'
+                ? 'bg-amber-500 animate-bounce'
+                : st === 'completed'
+                  ? 'bg-emerald-500'
+                  : st === 'error'
+                    ? 'bg-rose-500'
+                    : null;
+
+          return (
+            <React.Fragment key={agent.id}>
+              <button
+                type="button"
+                onClick={() => onSelectAgent(agent.id)}
+                className="flex min-w-[132px] shrink-0 flex-col items-start rounded-[11px] border px-3.5 py-2 text-left transition-transform active:scale-[0.98]"
+                style={
+                  selected
+                    ? {
+                        backgroundColor: 'var(--accent-soft)',
+                        borderColor: 'var(--accent)',
+                        boxShadow: '0 0 0 1px var(--accent)',
+                      }
+                    : {
+                        backgroundColor: 'var(--surface-2)',
+                        borderColor: 'var(--border)',
+                      }
+                }
+              >
+                <div className="flex w-full items-center justify-between gap-2">
+                  <span className="truncate text-[13px] font-semibold" style={{ color: 'var(--text)' }}>
+                    {agent.name}
+                  </span>
+                  {dotColor && <span className={`h-2 w-2 shrink-0 rounded-full ${dotColor}`} />}
+                </div>
+                <span className="mt-0.5 truncate text-[11px]" style={{ color: 'var(--muted)' }}>
+                  {agent.role}
+                </span>
+              </button>
+
+              {idx < sortedAgents.length - 1 && (
+                <span className="shrink-0 font-mono text-xs opacity-60" style={{ color: 'var(--muted)' }}>
+                  →
+                </span>
+              )}
+            </React.Fragment>
+          );
+        })}
+      </div>
+
+      {/* Mission Composer Card */}
+      <form onSubmit={handleSubmit} className="app-card rounded-[16px] p-3.5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1">
             <textarea
               value={missionPrompt}
@@ -295,7 +336,8 @@ export function OfficeCanvas({
               placeholder={t(locale, 'canvas.missionPlaceholder')}
               rows={2}
               disabled={isBusy}
-              className="app-input w-full resize-none rounded-[14px] px-3.5 py-2.5 text-sm leading-relaxed disabled:opacity-60"
+              className="w-full resize-none bg-transparent px-1 py-0.5 text-[13px] leading-relaxed outline-none placeholder:text-[var(--muted)] disabled:opacity-60"
+              style={{ color: 'var(--text)' }}
             />
           </div>
 
@@ -305,9 +347,8 @@ export function OfficeCanvas({
                 type="button"
                 disabled={isBusy}
                 onClick={onUseExamplePrompt}
-                className="app-btn-secondary inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-semibold disabled:opacity-50 sm:flex-initial"
+                className="app-btn-secondary inline-flex flex-1 items-center justify-center rounded-[10px] px-4 py-2 text-xs font-medium disabled:opacity-50 sm:flex-initial"
               >
-                <Sparkles className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
                 <span>{t(locale, 'canvas.useExample')}</span>
               </button>
             )}
@@ -316,7 +357,7 @@ export function OfficeCanvas({
               <button
                 type="button"
                 onClick={onCancel}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-semibold text-white transition active:scale-95 sm:flex-initial"
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-[10px] px-4 py-2 text-xs font-semibold text-white transition active:scale-95 sm:flex-initial"
                 style={{ backgroundColor: 'var(--ios-red)' }}
               >
                 <Square className="h-3.5 w-3.5 fill-current" />
@@ -326,9 +367,9 @@ export function OfficeCanvas({
               <button
                 type="submit"
                 disabled={!missionPrompt.trim()}
-                className="app-btn-primary inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50 sm:flex-initial"
+                className="app-btn-primary inline-flex flex-1 items-center justify-center gap-1.5 rounded-[10px] px-4 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50 sm:flex-initial"
               >
-                <Play className="h-3.5 w-3.5 fill-current" />
+                <Play className="h-3 w-3 fill-current" />
                 <span>{t(locale, 'canvas.launch')}</span>
               </button>
             )}

@@ -5,7 +5,15 @@ import { UserPlus, X } from 'lucide-react';
 import type { AgentConfig, AvatarId, DeskSlot, Locale, OfficeConfig } from '@/lib/types';
 import { t } from '@/lib/i18n';
 import { AVATAR_IDS, createNewAgentConfig } from '@/lib/templates';
-import { AVATAR_PALETTES } from '@/lib/canvas/sprites';
+
+const AVATAR_CARD_BG: Record<AvatarId, string> = {
+  cobalt: '#60a5fa',
+  emerald: '#6ee7b7',
+  amber: '#fcd34d',
+  violet: '#c4b5fd',
+  rose: '#fda4af',
+  slate: '#93c5fd',
+};
 
 interface HireAgentModalProps {
   open: boolean;
@@ -55,7 +63,7 @@ export function HireAgentModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
-      <div className="app-card w-full max-w-md overflow-hidden rounded-2xl">
+      <div className="app-card w-full max-w-md overflow-hidden rounded-[18px]">
         <div
           className="flex items-center justify-between border-b px-5 py-4"
           style={{ borderColor: 'var(--border)' }}
@@ -79,10 +87,10 @@ export function HireAgentModal({
             {t(locale, 'hire.officeFull')}
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-3.5 p-5 text-xs">
+          <form onSubmit={handleSubmit} className="space-y-4 p-5 text-xs">
             <p style={{ color: 'var(--muted)' }}>{t(locale, 'hire.subtitle')}</p>
 
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-2 gap-3">
               <label className="space-y-1">
                 <span className="font-medium" style={{ color: 'var(--text-2)' }}>
                   {t(locale, 'config.agentName')}
@@ -93,7 +101,7 @@ export function HireAgentModal({
                   maxLength={60}
                   value={draft.name}
                   onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                  className="app-input w-full rounded-xl px-3 py-2"
+                  className="app-input w-full rounded-[10px] px-3 py-2"
                 />
               </label>
               <label className="space-y-1">
@@ -106,51 +114,59 @@ export function HireAgentModal({
                   maxLength={60}
                   value={draft.role}
                   onChange={(e) => setDraft({ ...draft, role: e.target.value })}
-                  className="app-input w-full rounded-xl px-3 py-2"
+                  className="app-input w-full rounded-[10px] px-3 py-2"
                 />
               </label>
             </div>
 
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <label className="space-y-1">
-                <span className="font-medium" style={{ color: 'var(--text-2)' }}>
-                  {t(locale, 'hire.deskSlot')}
-                </span>
-                <select
-                  value={draft.deskSlot}
-                  onChange={(e) =>
-                    setDraft({ ...draft, deskSlot: Number(e.target.value) as DeskSlot })
-                  }
-                  className="app-input w-full rounded-xl px-3 py-2 font-medium"
-                >
-                  {freeSlots.map((slot) => (
-                    <option key={slot} value={slot}>
-                      {t(locale, 'common.desk')} {slot + 1}
-                    </option>
-                  ))}
-                </select>
-              </label>
+            <label className="block space-y-1">
+              <span className="font-medium" style={{ color: 'var(--text-2)' }}>
+                {t(locale, 'hire.deskSlot')}
+              </span>
+              <select
+                value={draft.deskSlot}
+                onChange={(e) =>
+                  setDraft({ ...draft, deskSlot: Number(e.target.value) as DeskSlot })
+                }
+                className="app-input w-full rounded-[10px] px-3 py-2 font-medium"
+              >
+                {freeSlots.map((slot) => (
+                  <option key={slot} value={slot}>
+                    {t(locale, 'common.desk')} {slot + 1}
+                  </option>
+                ))}
+              </select>
+            </label>
 
-              <div className="space-y-1">
-                <span className="font-medium" style={{ color: 'var(--text-2)' }}>
-                  {t(locale, 'config.avatar')}
-                </span>
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {AVATAR_IDS.map((id: AvatarId) => (
+            <div className="space-y-1.5">
+              <span className="font-medium" style={{ color: 'var(--text-2)' }}>
+                {t(locale, 'config.avatar')}
+              </span>
+              <div className="grid grid-cols-6 gap-2">
+                {AVATAR_IDS.map((id: AvatarId) => {
+                  const active = draft.avatarId === id;
+                  return (
                     <button
                       key={id}
                       type="button"
                       onClick={() => setDraft({ ...draft, avatarId: id })}
-                      className={`h-7 w-7 rounded-lg border-2 transition ${
-                        draft.avatarId === id ? 'scale-105 ring-2 ring-[var(--accent)]' : 'opacity-80'
+                      className={`aspect-square overflow-hidden rounded-[10px] border-2 transition ${
+                        active ? 'scale-[1.04]' : 'opacity-85 hover:opacity-100'
                       }`}
                       style={{
-                        backgroundColor: AVATAR_PALETTES[id].shirt,
-                        borderColor: draft.avatarId === id ? '#ffffff' : 'transparent',
+                        backgroundColor: AVATAR_CARD_BG[id],
+                        borderColor: active ? 'var(--accent)' : 'transparent',
+                        boxShadow: active ? '0 0 0 2px var(--accent-soft)' : undefined,
                       }}
-                    />
-                  ))}
-                </div>
+                    >
+                      <img
+                        src={`/sprites/${id}-portrait.png`}
+                        alt={id}
+                        className="h-full w-full object-contain object-bottom p-0.5"
+                      />
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -163,7 +179,7 @@ export function HireAgentModal({
                 required
                 value={draft.systemPrompt}
                 onChange={(e) => setDraft({ ...draft, systemPrompt: e.target.value })}
-                className="app-input w-full rounded-xl p-2.5"
+                className="app-input w-full rounded-[10px] p-2.5"
               />
             </label>
 
@@ -178,8 +194,7 @@ export function HireAgentModal({
                   setDraft({ ...draft, requireApproval: !draft.requireApproval });
                 }
               }}
-              className="flex cursor-pointer items-center justify-between gap-3 rounded-[14px] border px-3.5 py-3 select-none"
-              style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface-2)' }}
+              className="flex cursor-pointer items-center justify-between gap-3 py-1 select-none"
             >
               <span style={{ color: 'var(--text)' }}>{t(locale, 'config.requireApproval')}</span>
               <span className="ios-switch" data-checked={draft.requireApproval}>
@@ -191,13 +206,13 @@ export function HireAgentModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="app-btn-secondary rounded-full px-4 py-2 font-medium"
+                className="app-btn-secondary rounded-[10px] px-4 py-2 font-medium"
               >
                 {t(locale, 'common.cancel')}
               </button>
               <button
                 type="submit"
-                className="app-btn-primary rounded-full px-5 py-2 font-semibold"
+                className="app-btn-primary rounded-[10px] px-5 py-2 font-semibold"
               >
                 {t(locale, 'hire.submit')}
               </button>

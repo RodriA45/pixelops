@@ -12,6 +12,7 @@ import type {
   ProviderKeyMap,
   RunMode,
   SceneId,
+  ThemeMode,
   WorkflowRun,
 } from '@/lib/types';
 import { t } from '@/lib/i18n';
@@ -24,9 +25,11 @@ import {
   getSafeBrowserStorage,
   loadSavedLocale,
   loadSavedScene,
+  loadSavedTheme,
   parseImportedOfficesJson,
   saveLocale,
   saveScene,
+  saveTheme,
 } from '@/lib/storage';
 import { EventBus, WorkflowOrchestrator } from '@/lib/orchestrator';
 import { DemoAgentRunner } from '@/lib/runner';
@@ -47,6 +50,7 @@ interface ToastNotice {
 export default function HomePage() {
   const [locale, setLocale] = useState<Locale>('es');
   const [scene, setScene] = useState<SceneId>('tower');
+  const [theme, setTheme] = useState<ThemeMode>('dark');
   const [offices, setOffices] = useState<OfficeConfig[]>(() => createSeededOffices('es'));
   const [activeOfficeId, setActiveOfficeId] = useState<string>('office-dev-squad');
   const [mode, setMode] = useState<RunMode>('demo');
@@ -102,13 +106,27 @@ export default function HomePage() {
     setLocale(savedLoc);
     document.documentElement.lang = savedLoc;
 
-    const urlScene = new URLSearchParams(window.location.search).get('scene');
+    const params = new URLSearchParams(window.location.search);
+    const urlScene = params.get('scene');
     const savedScene: SceneId =
       urlScene === 'tower' || urlScene === 'studio' || urlScene === 'loft'
         ? urlScene
         : loadSavedScene(local);
     setScene(savedScene);
     document.documentElement.dataset.scene = savedScene;
+
+    const urlTheme = params.get('theme');
+    const savedTheme: ThemeMode =
+      urlTheme === 'dark' || urlTheme === 'light'
+        ? urlTheme
+        : loadSavedTheme(local);
+    setTheme(savedTheme);
+    document.documentElement.dataset.theme = savedTheme;
+
+    const urlTab = params.get('tab');
+    if (urlTab === 'live' || urlTab === 'deliverables' || urlTab === 'config') {
+      setActiveTab(urlTab);
+    }
 
     const repo = new LocalStorageRepository(local, savedLoc);
     repoRef.current = repo;
@@ -188,6 +206,12 @@ export default function HomePage() {
     setScene(nextScene);
     document.documentElement.dataset.scene = nextScene;
     saveScene(getSafeBrowserStorage('local'), nextScene);
+  };
+
+  const handleThemeChange = (nextTheme: ThemeMode) => {
+    setTheme(nextTheme);
+    document.documentElement.dataset.theme = nextTheme;
+    saveTheme(getSafeBrowserStorage('local'), nextTheme);
   };
 
   const handleLocaleChange = (nextLocale: Locale) => {
@@ -471,18 +495,19 @@ export default function HomePage() {
 
   return (
     <div
+      data-theme={theme}
       data-scene={scene}
       className="flex min-h-screen w-full flex-col overflow-x-hidden"
       style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}
     >
       <TopBar
         locale={locale}
-        scene={scene}
+        theme={theme}
         offices={offices}
         activeOfficeId={activeOffice.id}
         mode={mode}
         hasAnyKeyOrEnv={hasAnyKeyOrEnv}
-        onSceneChange={handleSceneChange}
+        onThemeChange={handleThemeChange}
         onSelectOffice={handleSelectOffice}
         onCreateOffice={handleCreateOffice}
         onDuplicateOffice={handleDuplicateOffice}
@@ -553,6 +578,7 @@ export default function HomePage() {
             run={run}
             selectedAgentId={selectedAgentId}
             missionPrompt={missionPrompt}
+            onSceneChange={handleSceneChange}
             onMissionPromptChange={setMissionPrompt}
             onUseExamplePrompt={() => {
               if (

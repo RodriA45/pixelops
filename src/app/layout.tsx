@@ -39,7 +39,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es" data-scene="tower" className={`${sans.variable} ${mono.variable}`}>
+    <html lang="es" data-theme="dark" data-scene="tower" className={`${sans.variable} ${mono.variable}`}>
       <body className="min-h-screen overflow-x-hidden font-sans antialiased">{children}</body>
     </html>
   );

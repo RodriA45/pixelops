@@ -76,6 +76,11 @@ const es = {
   'config.minOneAgent': 'La oficina debe tener al menos 1 agente.',
   'config.officeDefaultModel': 'Modelo por defecto de la oficina',
   'config.save': 'Guardar cambios',
+  'config.editingAgent': 'Editando a',
+  'config.inherits': 'Hereda',
+  'config.customModelShort': 'ID personalizado (opcional)',
+  'theme.light': 'Modo claro',
+  'theme.dark': 'Modo oscuro',
 
   'hire.title': 'Contratar nuevo agente',
   'hire.subtitle': 'Sumá un especialista a un escritorio libre de la oficina.',
@@ -193,6 +198,11 @@ const en: Record<I18nKey, string> = {
   'config.minOneAgent': 'An office must have at least 1 agent.',
   'config.officeDefaultModel': 'Office default model',
   'config.save': 'Save changes',
+  'config.editingAgent': 'Editing',
+  'config.inherits': 'Inherits',
+  'config.customModelShort': 'Custom ID (optional)',
+  'theme.light': 'Light mode',
+  'theme.dark': 'Dark mode',
 
   'hire.title': 'Hire new agent',
   'hire.subtitle': 'Add a specialist to an open desk in your office.',

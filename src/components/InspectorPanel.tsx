@@ -7,13 +7,11 @@ import {
   ArrowUp,
   Check,
   CheckCircle2,
+  ChevronDown,
   Copy,
   Download,
-  FileText,
-  Radio,
   RefreshCw,
   RotateCcw,
-  Settings2,
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
@@ -28,10 +26,18 @@ import type {
 import { t, type I18nKey } from '@/lib/i18n';
 import { PROVIDER_CATALOG, PROVIDER_LIST, resolveAgentModel } from '@/lib/providers';
 import { AVATAR_IDS } from '@/lib/templates';
-import { AVATAR_PALETTES } from '@/lib/canvas/sprites';
 import { MarkdownView } from '@/components/MarkdownView';
 
 export type InspectorTab = 'live' | 'deliverables' | 'config';
+
+const AVATAR_CARD_BG: Record<AvatarId, string> = {
+  cobalt: '#60a5fa',
+  emerald: '#6ee7b7',
+  amber: '#fcd34d',
+  violet: '#c4b5fd',
+  rose: '#fda4af',
+  slate: '#93c5fd',
+};
 
 interface InspectorPanelProps {
   office: OfficeConfig;
@@ -65,6 +71,11 @@ function buildFinalMarkdown(run: WorkflowRun): string {
   return `# ${run.officeName}\n\n> **Mission:** ${run.prompt}\n\n---\n\n${sections.join('\n\n---\n\n')}`;
 }
 
+function getFriendlyModelLabel(provider: ProviderId, modelId: string): string {
+  const found = PROVIDER_CATALOG[provider]?.models.find((m) => m.id === modelId);
+  return found ? found.label : modelId;
+}
+
 export function InspectorPanel({
   office,
   locale,
@@ -83,6 +94,7 @@ export function InspectorPanel({
 }: InspectorPanelProps) {
   const [feedback, setFeedback] = useState('');
   const [copiedFinal, setCopiedFinal] = useState(false);
+  const [showOfficeDefaults, setShowOfficeDefaults] = useState(false);
 
   const sortedAgents = [...office.agents].sort((a, b) => a.order - b.order);
   const selectedAgent =
@@ -163,81 +175,112 @@ export function InspectorPanel({
   const defaultModels = PROVIDER_CATALOG[office.defaultProvider].models;
   const hasDefaultModelInCatalog = defaultModels.some((m) => m.id === office.defaultModel);
 
+  const inheritsOfficeModel = !draft?.provider && !draft?.model;
+  const activeResolvedLabel = draft
+    ? getFriendlyModelLabel(
+        draft.provider ?? office.defaultProvider,
+        draft.model ?? office.defaultModel
+      )
+    : '';
+
+  const isDraftDirty = Boolean(
+    draft &&
+      selectedAgent &&
+      (draft.name !== selectedAgent.name ||
+        draft.role !== selectedAgent.role ||
+        draft.avatarId !== selectedAgent.avatarId ||
+        draft.provider !== selectedAgent.provider ||
+        draft.model !== selectedAgent.model ||
+        draft.systemPrompt !== selectedAgent.systemPrompt ||
+        draft.requireApproval !== selectedAgent.requireApproval)
+  );
+
   return (
-    <div className="app-card flex h-full min-h-[460px] min-w-0 flex-col overflow-hidden rounded-[22px]">
-      {/* Authentic iOS Segmented Tab Bar */}
-      <div className="border-b px-3.5 py-2.5" style={{ borderColor: 'var(--border)' }}>
-        <div className="ios-segment-track grid grid-cols-3 text-xs font-semibold">
-          {(
-            [
-              { id: 'live', label: t(locale, 'inspector.tabLive'), icon: <Radio className="h-3.5 w-3.5" /> },
-              {
-                id: 'deliverables',
-                label: t(locale, 'inspector.tabDeliverables'),
-                icon: <FileText className="h-3.5 w-3.5" />,
-              },
-              {
-                id: 'config',
-                label: t(locale, 'inspector.tabConfig'),
-                icon: <Settings2 className="h-3.5 w-3.5" />,
-              },
-            ] as const
-          ).map((tab) => {
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => onTabChange(tab.id)}
-                className={`inline-flex items-center justify-center gap-1.5 py-1.5 transition ${
-                  active ? 'ios-segment-active' : ''
-                }`}
-                style={active ? undefined : { color: 'var(--muted)' }}
-              >
-                {tab.icon}
-                <span className="truncate">{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
+    <div className="app-card flex h-full min-h-[460px] min-w-0 flex-col overflow-hidden rounded-[18px]">
+      {/* Clean Underline Tab Bar (Matches Mockup) */}
+      <div
+        className="grid grid-cols-3 border-b text-[13px]"
+        style={{ borderColor: 'var(--border)' }}
+      >
+        {(
+          [
+            { id: 'live', label: t(locale, 'inspector.tabLive') },
+            { id: 'deliverables', label: t(locale, 'inspector.tabDeliverables') },
+            { id: 'config', label: t(locale, 'inspector.tabConfig') },
+          ] as const
+        ).map((tab) => {
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => onTabChange(tab.id)}
+              className="relative py-3 text-center font-medium hover:opacity-100"
+              style={{
+                color: active ? 'var(--text)' : 'var(--muted)',
+                fontWeight: active ? 600 : 500,
+              }}
+            >
+              <span className="truncate">{tab.label}</span>
+              {active && (
+                <span
+                  className="absolute inset-x-0 bottom-0 h-[2px]"
+                  style={{ backgroundColor: 'var(--text)' }}
+                />
+              )}
+            </button>
+          );
+        })}
       </div>
 
       {/* Content */}
-      <div className="flex-1 overflow-y-auto p-4">
+      <div className="flex-1 overflow-y-auto p-4 sm:p-5">
         {activeTab === 'live' && (
           <div className="flex h-full flex-col gap-3.5">
             {selectedAgent ? (
               <>
-                {/* Agent Dossier Header */}
+                {/* Agent Dossier Header with Illustrated Portrait */}
                 <div
-                  className="rounded-xl border p-3.5"
+                  className="rounded-[14px] border p-3.5"
                   style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-3">
-                      <span
-                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl font-mono text-xs font-bold text-white shadow-sm"
+                      <div
+                        className="relative h-11 w-11 shrink-0 overflow-hidden rounded-[12px] border"
                         style={{
-                          backgroundColor:
-                            AVATAR_PALETTES[selectedAgent.avatarId]?.shirt ?? '#3b82f6',
+                          backgroundColor: AVATAR_CARD_BG[selectedAgent.avatarId] ?? '#60a5fa',
+                          borderColor: 'rgba(255,255,255,0.22)',
                         }}
                       >
-                        {t(locale, 'common.desk')}
-                        {selectedAgent.deskSlot + 1}
-                      </span>
+                        <img
+                          src={`/sprites/${selectedAgent.avatarId}-portrait.png`}
+                          alt={selectedAgent.name}
+                          className="h-full w-full object-contain object-bottom"
+                        />
+                      </div>
                       <div className="min-w-0">
-                        <div className="truncate text-sm font-bold" style={{ color: 'var(--text)' }}>
-                          {selectedAgent.name}
-                          <span className="ml-1.5 font-normal" style={{ color: 'var(--muted)' }}>
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate text-sm font-bold" style={{ color: 'var(--text)' }}>
+                            {selectedAgent.name}
+                          </span>
+                          <span className="truncate text-xs" style={{ color: 'var(--muted)' }}>
                             · {selectedAgent.role}
                           </span>
                         </div>
                         {resolvedModel && (
                           <div
-                            className="mt-0.5 truncate font-mono text-[11px]"
+                            className="mt-0.5 flex items-center gap-1.5 truncate font-mono text-[11px]"
                             style={{ color: 'var(--muted)' }}
                           >
-                            {PROVIDER_CATALOG[resolvedModel.provider].name} / {resolvedModel.model}
+                            <span>
+                              {t(locale, 'common.desk')}
+                              {selectedAgent.deskSlot + 1}
+                            </span>
+                            <span>·</span>
+                            <span className="truncate">
+                              {PROVIDER_CATALOG[resolvedModel.provider].name} / {resolvedModel.model}
+                            </span>
                           </div>
                         )}
                       </div>
@@ -310,7 +353,7 @@ export function InspectorPanel({
 
                 {/* Live Output OR Clean Agent Role Dossier */}
                 <div
-                  className="flex-1 rounded-xl border p-4"
+                  className="flex-1 rounded-[14px] border p-4"
                   style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
                 >
                   {activeStep?.output ? (
@@ -347,7 +390,7 @@ export function InspectorPanel({
                           {locale === 'es' ? 'Especialidad asignada' : 'Assigned brief'}
                         </div>
                         <p
-                          className="rounded-lg border p-3 leading-relaxed"
+                          className="rounded-[10px] border p-3 leading-relaxed"
                           style={{
                             borderColor: 'var(--border)',
                             backgroundColor: 'var(--surface-2)',
@@ -367,7 +410,7 @@ export function InspectorPanel({
 
                 {/* Human-in-the-loop Approval Controls */}
                 {isWaitingForThisAgent && (
-                  <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4">
+                  <div className="rounded-[14px] border border-amber-500/40 bg-amber-500/10 p-4">
                     <div className="flex items-center gap-2 text-xs font-bold text-amber-500">
                       <CheckCircle2 className="h-4 w-4" />
                       <span>{t(locale, 'inspector.waitingTitle')}</span>
@@ -380,13 +423,13 @@ export function InspectorPanel({
                       onChange={(e) => setFeedback(e.target.value)}
                       rows={2}
                       placeholder={t(locale, 'inspector.feedbackPlaceholder')}
-                      className="app-input mt-2.5 w-full resize-none rounded-lg px-3 py-2 text-xs"
+                      className="app-input mt-2.5 w-full resize-none rounded-[10px] px-3 py-2 text-xs"
                     />
                     <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <button
                         type="button"
                         onClick={handleApproveClick}
-                        className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-white transition active:scale-95"
+                        className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-[10px] px-4 py-2 text-xs font-semibold text-white transition active:scale-95"
                         style={{ backgroundColor: 'var(--ios-green)' }}
                       >
                         <Check className="h-4 w-4" />
@@ -395,7 +438,7 @@ export function InspectorPanel({
                       <button
                         type="button"
                         onClick={handleRevisionClick}
-                        className="app-btn-secondary inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold"
+                        className="app-btn-secondary inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-[10px] px-4 py-2 text-xs font-semibold"
                       >
                         <RefreshCw className="h-3.5 w-3.5" style={{ color: 'var(--ios-orange)' }} />
                         <span>{t(locale, 'inspector.requestRevision')}</span>
@@ -420,7 +463,7 @@ export function InspectorPanel({
                   <button
                     type="button"
                     onClick={handleCopyFinal}
-                    className="app-btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold"
+                    className="app-btn-secondary inline-flex items-center gap-1.5 rounded-[10px] px-3 py-2 text-xs font-semibold"
                   >
                     {copiedFinal ? (
                       <Check className="h-3.5 w-3.5 text-emerald-500" />
@@ -436,7 +479,7 @@ export function InspectorPanel({
                   <button
                     type="button"
                     onClick={handleDownloadMd}
-                    className="app-btn-primary inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold"
+                    className="app-btn-primary inline-flex items-center gap-1.5 rounded-[10px] px-3.5 py-2 text-xs font-semibold"
                   >
                     <Download className="h-3.5 w-3.5" />
                     <span>{t(locale, 'inspector.downloadMd')}</span>
@@ -448,7 +491,7 @@ export function InspectorPanel({
                   .map((step, i) => (
                     <div
                       key={step.agentId}
-                      className="rounded-xl border p-4"
+                      className="rounded-[14px] border p-4"
                       style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
                     >
                       <div
@@ -478,7 +521,7 @@ export function InspectorPanel({
               </>
             ) : (
               <div
-                className="rounded-xl border border-dashed p-5 text-center text-xs"
+                className="rounded-[14px] border border-dashed p-5 text-center text-xs"
                 style={{ borderColor: 'var(--border-strong)', color: 'var(--muted)' }}
               >
                 {t(locale, 'inspector.noDeliverables')}
@@ -489,53 +532,105 @@ export function InspectorPanel({
 
         {activeTab === 'config' && draft && selectedAgent && (
           <form onSubmit={handleSaveDraft} className="space-y-4 text-xs">
-            {/* Office Default Model */}
-            <div
-              className="rounded-xl border p-3.5"
-              style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
-            >
-              <div
-                className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-wider"
-                style={{ color: 'var(--muted)' }}
+            {/* Header Row: Editando a Sofía · Paso 1 + Model Badge (Matches Mockup) */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <h2 className="text-[15px] font-bold tracking-tight" style={{ color: 'var(--text)' }}>
+                  {t(locale, 'config.editingAgent')} {draft.name}
+                  <span className="ml-1.5 font-normal" style={{ color: 'var(--muted)' }}>
+                    · {t(locale, 'canvas.stepProgress')} {agentOrderIdx + 1}
+                  </span>
+                </h2>
+                <div className="inline-flex items-center gap-0.5">
+                  <button
+                    type="button"
+                    disabled={agentOrderIdx <= 0}
+                    onClick={() => onMoveAgent(selectedAgent.id, 'up')}
+                    title={t(locale, 'config.moveUp')}
+                    className="rounded-md p-1 transition hover:bg-[var(--surface-hover)] disabled:opacity-30"
+                    style={{ color: 'var(--muted)' }}
+                  >
+                    <ArrowUp className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={agentOrderIdx < 0 || agentOrderIdx >= sortedAgents.length - 1}
+                    onClick={() => onMoveAgent(selectedAgent.id, 'down')}
+                    title={t(locale, 'config.moveDown')}
+                    className="rounded-md p-1 transition hover:bg-[var(--surface-hover)] disabled:opacity-30"
+                    style={{ color: 'var(--muted)' }}
+                  >
+                    <ArrowDown className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowOfficeDefaults((v) => !v)}
+                className="app-btn-secondary inline-flex items-center gap-1 rounded-[8px] px-2.5 py-1 text-[11px] font-medium"
+                style={{ color: 'var(--text-2)' }}
+                title={t(locale, 'config.officeDefaultModel')}
               >
-                {t(locale, 'config.officeDefaultModel')}
-              </div>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <select
-                  value={office.defaultProvider}
-                  onChange={(e) => {
-                    const p = e.target.value as ProviderId;
-                    onUpdateOfficeDefaults(p, PROVIDER_CATALOG[p].defaultModel);
-                  }}
-                  className="app-input rounded-lg px-2.5 py-2 text-xs font-medium"
-                >
-                  {PROVIDER_LIST.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={office.defaultModel}
-                  onChange={(e) => onUpdateOfficeDefaults(office.defaultProvider, e.target.value)}
-                  className="app-input rounded-lg px-2.5 py-2 text-xs font-medium"
-                >
-                  {!hasDefaultModelInCatalog && (
-                    <option value={office.defaultModel}>{office.defaultModel}</option>
-                  )}
-                  {defaultModels.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                <span className="max-w-[170px] truncate">
+                  {inheritsOfficeModel ? `${t(locale, 'config.inherits')} ` : ''}
+                  {activeResolvedLabel}
+                </span>
+                <ChevronDown
+                  className={`h-3 w-3 shrink-0 transition-transform ${showOfficeDefaults ? 'rotate-180' : ''}`}
+                />
+              </button>
             </div>
 
-            {/* Agent Details */}
-            <div className="grid grid-cols-2 gap-2.5">
-              <label className="space-y-1">
-                <span className="font-medium" style={{ color: 'var(--muted)' }}>
+            {/* Expandable Office Default Model Picker */}
+            {showOfficeDefaults && (
+              <div
+                className="rounded-[12px] border p-3"
+                style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
+              >
+                <div
+                  className="mb-2 text-[11px] font-semibold"
+                  style={{ color: 'var(--muted)' }}
+                >
+                  {t(locale, 'config.officeDefaultModel')}
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <select
+                    value={office.defaultProvider}
+                    onChange={(e) => {
+                      const p = e.target.value as ProviderId;
+                      onUpdateOfficeDefaults(p, PROVIDER_CATALOG[p].defaultModel);
+                    }}
+                    className="app-input rounded-[9px] px-2.5 py-2 text-xs font-medium"
+                  >
+                    {PROVIDER_LIST.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={office.defaultModel}
+                    onChange={(e) => onUpdateOfficeDefaults(office.defaultProvider, e.target.value)}
+                    className="app-input rounded-[9px] px-2.5 py-2 text-xs font-medium"
+                  >
+                    {!hasDefaultModelInCatalog && (
+                      <option value={office.defaultModel}>{office.defaultModel}</option>
+                    )}
+                    {defaultModels.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
+
+            {/* Agent Name & Role */}
+            <div className="grid grid-cols-2 gap-3">
+              <label className="space-y-1.5">
+                <span className="block font-medium" style={{ color: 'var(--text-2)' }}>
                   {t(locale, 'config.agentName')}
                 </span>
                 <input
@@ -544,11 +639,11 @@ export function InspectorPanel({
                   value={draft.name}
                   onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                   required
-                  className="app-input w-full rounded-lg px-2.5 py-2 text-xs"
+                  className="app-input w-full rounded-[10px] px-3 py-2 text-[13px]"
                 />
               </label>
-              <label className="space-y-1">
-                <span className="font-medium" style={{ color: 'var(--muted)' }}>
+              <label className="space-y-1.5">
+                <span className="block font-medium" style={{ color: 'var(--text-2)' }}>
                   {t(locale, 'config.agentRole')}
                 </span>
                 <input
@@ -557,39 +652,49 @@ export function InspectorPanel({
                   value={draft.role}
                   onChange={(e) => setDraft({ ...draft, role: e.target.value })}
                   required
-                  className="app-input w-full rounded-lg px-2.5 py-2 text-xs"
+                  className="app-input w-full rounded-[10px] px-3 py-2 text-[13px]"
                 />
               </label>
             </div>
 
-            {/* Color / Outfit Picker */}
-            <div className="space-y-1.5">
-              <span className="font-medium" style={{ color: 'var(--muted)' }}>
+            {/* Illustrated Avatar Portrait Picker (Matches Mockup) */}
+            <div className="space-y-2">
+              <span className="block font-medium" style={{ color: 'var(--text-2)' }}>
                 {t(locale, 'config.avatar')}
               </span>
-              <div className="flex flex-wrap gap-2">
-                {AVATAR_IDS.map((id: AvatarId) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setDraft({ ...draft, avatarId: id })}
-                    className={`flex h-8 w-8 items-center justify-center rounded-lg border-2 transition ${
-                      draft.avatarId === id ? 'scale-105 ring-2 ring-[var(--accent)]' : 'opacity-80 hover:opacity-100'
-                    }`}
-                    style={{
-                      backgroundColor: AVATAR_PALETTES[id].shirt,
-                      borderColor: draft.avatarId === id ? '#ffffff' : 'transparent',
-                    }}
-                    title={id}
-                  />
-                ))}
+              <div className="grid grid-cols-6 gap-2.5">
+                {AVATAR_IDS.map((id: AvatarId) => {
+                  const active = draft.avatarId === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setDraft({ ...draft, avatarId: id })}
+                      className={`group relative aspect-square overflow-hidden rounded-[12px] border-2 transition ${
+                        active ? 'scale-[1.04]' : 'opacity-85 hover:opacity-100'
+                      }`}
+                      style={{
+                        backgroundColor: AVATAR_CARD_BG[id],
+                        borderColor: active ? 'var(--accent)' : 'transparent',
+                        boxShadow: active ? '0 0 0 2px var(--accent-soft)' : undefined,
+                      }}
+                      title={id}
+                    >
+                      <img
+                        src={`/sprites/${id}-portrait.png`}
+                        alt={id}
+                        className="h-full w-full object-contain object-bottom p-0.5"
+                      />
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            {/* Per-Agent Model Override */}
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <label className="space-y-1">
-                <span className="font-medium" style={{ color: 'var(--muted)' }}>
+            {/* Per-Agent Provider & Custom Model */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className="space-y-1.5">
+                <span className="block font-medium" style={{ color: 'var(--text-2)' }}>
                   {t(locale, 'config.provider')}
                 </span>
                 <select
@@ -602,7 +707,7 @@ export function InspectorPanel({
                       model: val ? PROVIDER_CATALOG[val].defaultModel : undefined,
                     });
                   }}
-                  className="app-input w-full rounded-lg px-2.5 py-2 text-xs"
+                  className="app-input w-full rounded-[10px] px-3 py-2 text-[13px]"
                 >
                   <option value="">{t(locale, 'config.inheritOffice')}</option>
                   {PROVIDER_LIST.map((p) => (
@@ -613,8 +718,8 @@ export function InspectorPanel({
                 </select>
               </label>
 
-              <label className="space-y-1">
-                <span className="font-medium" style={{ color: 'var(--muted)' }}>
+              <label className="space-y-1.5">
+                <span className="block font-medium" style={{ color: 'var(--text-2)' }}>
                   {t(locale, 'config.model')}
                 </span>
                 <input
@@ -623,27 +728,27 @@ export function InspectorPanel({
                   onChange={(e) =>
                     setDraft({ ...draft, model: e.target.value.trim() || undefined })
                   }
-                  placeholder={t(locale, 'config.customModelPlaceholder')}
-                  className="app-input w-full rounded-lg px-2.5 py-2 font-mono text-xs"
+                  placeholder={t(locale, 'config.customModelShort')}
+                  className="app-input w-full rounded-[10px] px-3 py-2 font-mono text-xs"
                 />
               </label>
             </div>
 
             {/* System Prompt */}
-            <label className="block space-y-1">
-              <span className="font-medium" style={{ color: 'var(--muted)' }}>
+            <label className="block space-y-1.5">
+              <span className="block font-medium" style={{ color: 'var(--text-2)' }}>
                 {t(locale, 'config.systemPrompt')}
               </span>
               <textarea
                 value={draft.systemPrompt}
                 onChange={(e) => setDraft({ ...draft, systemPrompt: e.target.value })}
-                rows={4}
+                rows={5}
                 required
-                className="app-input w-full rounded-lg p-2.5 text-xs leading-relaxed"
+                className="app-input w-full rounded-[10px] p-3 text-[13px] leading-relaxed"
               />
             </label>
 
-            {/* Authentic iOS Approval Toggle Switch */}
+            {/* Human Approval iOS Toggle Switch */}
             <div
               onClick={() => setDraft({ ...draft, requireApproval: !draft.requireApproval })}
               role="switch"
@@ -655,10 +760,9 @@ export function InspectorPanel({
                   setDraft({ ...draft, requireApproval: !draft.requireApproval });
                 }
               }}
-              className="flex cursor-pointer items-center justify-between gap-3 rounded-[14px] border px-3.5 py-3 select-none"
-              style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface-2)' }}
+              className="flex cursor-pointer items-center justify-between gap-3 py-1 select-none"
             >
-              <span className="font-medium" style={{ color: 'var(--text)' }}>
+              <span className="text-[13px] font-medium" style={{ color: 'var(--text)' }}>
                 {t(locale, 'config.requireApproval')}
               </span>
               <span className="ios-switch" data-checked={draft.requireApproval}>
@@ -666,47 +770,33 @@ export function InspectorPanel({
               </span>
             </div>
 
-            {/* Order + Save + Remove */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <div className="flex items-center gap-1.5">
+            {/* Bottom Action Bar: Despedir agente + Guardar cambios (Matches Mockup) */}
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              {office.agents.length > 1 ? (
                 <button
                   type="button"
-                  disabled={agentOrderIdx <= 0}
-                  onClick={() => onMoveAgent(selectedAgent.id, 'up')}
-                  className="app-btn-secondary inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 font-medium disabled:opacity-40"
+                  onClick={() => onRemoveAgent(selectedAgent.id)}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-[10px] border px-3 py-2.5 text-[13px] font-medium transition hover:brightness-110 active:scale-[0.98]"
+                  style={{
+                    backgroundColor: 'var(--danger-bg)',
+                    borderColor: 'var(--danger-border)',
+                    color: 'var(--danger-text)',
+                  }}
                 >
-                  <ArrowUp className="h-3.5 w-3.5" />
-                  <span>{t(locale, 'config.moveUp')}</span>
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>{t(locale, 'config.removeAgent')}</span>
                 </button>
-                <button
-                  type="button"
-                  disabled={agentOrderIdx < 0 || agentOrderIdx >= sortedAgents.length - 1}
-                  onClick={() => onMoveAgent(selectedAgent.id, 'down')}
-                  className="app-btn-secondary inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 font-medium disabled:opacity-40"
-                >
-                  <ArrowDown className="h-3.5 w-3.5" />
-                  <span>{t(locale, 'config.moveDown')}</span>
-                </button>
-              </div>
-
-              <div className="flex items-center gap-2">
-                {office.agents.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => onRemoveAgent(selectedAgent.id)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-2 font-medium text-rose-500 transition hover:bg-rose-500/20"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    <span>{t(locale, 'config.removeAgent')}</span>
-                  </button>
-                )}
-                <button
-                  type="submit"
-                  className="app-btn-primary rounded-full px-5 py-2 font-semibold"
-                >
-                  {t(locale, 'config.save')}
-                </button>
-              </div>
+              ) : (
+                <div />
+              )}
+              <button
+                type="submit"
+                className={`${
+                  isDraftDirty ? 'app-btn-primary' : 'app-btn-secondary'
+                } inline-flex items-center justify-center rounded-[10px] px-4 py-2.5 text-[13px] font-semibold`}
+              >
+                {t(locale, 'config.save')}
+              </button>
             </div>
           </form>
         )}

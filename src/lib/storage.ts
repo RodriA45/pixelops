@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Locale, OfficeConfig, ProviderKeyMap, SceneId, WorkflowRun } from '@/lib/types';
+import type { Locale, OfficeConfig, ProviderKeyMap, SceneId, ThemeMode, WorkflowRun } from '@/lib/types';
 import { createSeededOffices } from '@/lib/templates';
 
 const OFFICES_STORAGE_KEY = 'pixelops:offices:v1';
@@ -7,6 +7,7 @@ const RUNS_STORAGE_KEY = 'pixelops:runs:v1';
 const KEYS_STORAGE_KEY = 'pixelops:keys:v1';
 const LOCALE_STORAGE_KEY = 'pixelops:locale:v1';
 const SCENE_STORAGE_KEY = 'pixelops:scene:v1';
+const THEME_STORAGE_KEY = 'pixelops:theme:v1';
 const MAX_RUNS = 20;
 
 const providerIdSchema = z.enum(['google', 'openai', 'anthropic']);
@@ -421,6 +422,23 @@ export function loadSavedScene(storage: Storage | null): SceneId {
 export function saveScene(storage: Storage | null, scene: SceneId): void {
   try {
     storage?.setItem(SCENE_STORAGE_KEY, scene);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function loadSavedTheme(storage: Storage | null): ThemeMode {
+  try {
+    const v = storage?.getItem(THEME_STORAGE_KEY);
+    return v === 'light' ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
+}
+
+export function saveTheme(storage: Storage | null, theme: ThemeMode): void {
+  try {
+    storage?.setItem(THEME_STORAGE_KEY, theme);
   } catch {
     // Ignore storage errors
   }
