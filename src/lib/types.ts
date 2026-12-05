@@ -1,5 +1,7 @@
 export type Locale = 'es' | 'en';
 
+export type SceneId = 'tower' | 'studio' | 'loft';
+
 export type ProviderId = 'google' | 'openai' | 'anthropic';
 
 export type DeskSlot = 0 | 1 | 2 | 3 | 4 | 5;

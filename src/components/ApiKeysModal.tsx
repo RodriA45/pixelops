@@ -46,26 +46,32 @@ export function ApiKeysModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F1A17]/55 p-4 backdrop-blur-[2px]">
-      <div className="studio-frame w-full max-w-lg overflow-hidden">
-        <div className="flex items-center justify-between border-b-2 border-[#2A211B] bg-[#EDE5D4] px-5 py-3.5">
-          <div className="flex items-center gap-2 text-sm font-extrabold text-[#1F1A17]">
-            <KeyRound className="h-4 w-4 text-[#E0532F]" />
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
+      <div className="app-card w-full max-w-lg overflow-hidden rounded-2xl">
+        <div
+          className="flex items-center justify-between border-b px-5 py-4"
+          style={{ borderColor: 'var(--border)' }}
+        >
+          <div className="flex items-center gap-2 text-sm font-bold" style={{ color: 'var(--text)' }}>
+            <KeyRound className="h-4 w-4" style={{ color: 'var(--accent)' }} />
             <span>{t(locale, 'keys.title')}</span>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="studio-btn-flat bg-[#FBF8F1] p-1 text-[#1F1A17] hover:bg-[#F5EFE2]"
+            className="rounded-lg p-1.5 transition hover:bg-[var(--surface-hover)]"
+            style={{ color: 'var(--muted)' }}
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4 p-5 text-xs">
-          <div className="flex items-start gap-2 border-2 border-[#2E7D4F] bg-[#E6F4EC] p-3 text-[#1E5635]">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#2E7D4F]" />
-            <p className="font-medium leading-relaxed">{t(locale, 'keys.subtitle')}</p>
+          <div className="flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-emerald-500">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
+            <p className="leading-relaxed" style={{ color: 'var(--text-2)' }}>
+              {t(locale, 'keys.subtitle')}
+            </p>
           </div>
 
           <div className="space-y-3">
@@ -73,17 +79,24 @@ export function ApiKeysModal({
               const hasLocal = Boolean(keys[provider.id]?.trim());
               const hasEnv = envStatus[provider.id];
               return (
-                <label key={provider.id} className="block space-y-1">
+                <label key={provider.id} className="block space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-[#1F1A17]">{provider.name}</span>
+                    <span className="font-semibold" style={{ color: 'var(--text)' }}>
+                      {provider.name}
+                    </span>
                     <span
-                      className={`border px-2 py-0.5 font-mono text-[10px] font-bold ${
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
                         hasLocal
-                          ? 'border-[#2E7D4F] bg-[#E6F4EC] text-[#1E5635]'
+                          ? 'bg-emerald-500/15 text-emerald-500'
                           : hasEnv
-                            ? 'border-[#3E6FB0] bg-[#E8F1FA] text-[#244A7C]'
-                            : 'border-[#D7CCB8] bg-[#EDE5D4] text-[#6B5F52]'
+                            ? 'bg-sky-500/15 text-sky-500'
+                            : ''
                       }`}
+                      style={
+                        !hasLocal && !hasEnv
+                          ? { backgroundColor: 'var(--surface-2)', color: 'var(--muted)' }
+                          : undefined
+                      }
                     >
                       {hasLocal
                         ? t(locale, 'keys.configuredLocal')
@@ -98,21 +111,24 @@ export function ApiKeysModal({
                     value={keys[provider.id] ?? ''}
                     onChange={(e) => setKeys({ ...keys, [provider.id]: e.target.value })}
                     placeholder={provider.keyPlaceholder}
-                    className="w-full border-2 border-[#2A211B] bg-[#FFFFFF] px-3 py-2 font-mono text-xs text-[#1F1A17] placeholder-[#8C7E6D] focus:outline-none"
+                    className="app-input w-full rounded-xl px-3 py-2 font-mono text-xs"
                   />
                 </label>
               );
             })}
           </div>
 
-          <label className="flex cursor-pointer items-start gap-2 border border-[#D7CCB8] bg-[#F5EFE2] p-3 text-[#3B332C]">
+          <label
+            className="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3"
+            style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface-2)' }}
+          >
             <input
               type="checkbox"
               checked={remember}
               onChange={(e) => setRemember(e.target.checked)}
-              className="mt-0.5 h-4 w-4 accent-[#E0532F]"
+              className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
             />
-            <span className="font-medium">{t(locale, 'keys.remember')}</span>
+            <span style={{ color: 'var(--text-2)' }}>{t(locale, 'keys.remember')}</span>
           </label>
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
@@ -123,7 +139,7 @@ export function ApiKeysModal({
                 setKeys({});
                 setRemember(false);
               }}
-              className="studio-btn-flat inline-flex items-center gap-1 border-[#C0392B] bg-[#FCE8E6] px-3 py-2 font-semibold text-[#C0392B] hover:bg-[#F9D5D0]"
+              className="inline-flex items-center gap-1 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 font-medium text-rose-500 transition hover:bg-rose-500/20"
             >
               <Trash2 className="h-3.5 w-3.5" />
               <span>{t(locale, 'keys.clearAll')}</span>
@@ -133,13 +149,13 @@ export function ApiKeysModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="studio-btn-flat bg-[#F5EFE2] px-3.5 py-2 font-semibold text-[#1F1A17] hover:bg-[#EDE5D4]"
+                className="app-btn-secondary rounded-xl px-3.5 py-2 font-medium"
               >
                 {t(locale, 'common.cancel')}
               </button>
               <button
                 type="submit"
-                className="studio-btn bg-[#E0532F] px-4 py-2 font-bold text-[#FBF8F1] hover:bg-[#C84322]"
+                className="app-btn-primary rounded-xl px-4 py-2 font-semibold"
               >
                 {t(locale, 'keys.save')}
               </button>

@@ -28,8 +28,8 @@ import type {
 import { t, type I18nKey } from '@/lib/i18n';
 import { PROVIDER_CATALOG, PROVIDER_LIST, resolveAgentModel } from '@/lib/providers';
 import { AVATAR_IDS } from '@/lib/templates';
+import { AVATAR_PALETTES } from '@/lib/canvas/sprites';
 import { MarkdownView } from '@/components/MarkdownView';
-import { AgentAvatar } from '@/components/AgentAvatar';
 
 export type InspectorTab = 'live' | 'deliverables' | 'config';
 
@@ -149,88 +149,99 @@ export function InspectorPanel({
     : -1;
 
   const statusKey = (activeStep ? activeStep.status : 'idle') as string;
-  const statusPillStyle =
+  const statusDot =
     statusKey === 'running'
-      ? 'border-[#3E6FB0] bg-[#E8F1FA] text-[#244A7C]'
+      ? 'bg-sky-500 animate-pulse'
       : statusKey === 'waiting_approval'
-        ? 'border-[#C97D14] bg-[#FFF6D8] text-[#8A5409]'
+        ? 'bg-amber-500 animate-bounce'
         : statusKey === 'approved'
-          ? 'border-[#2E7D4F] bg-[#E6F4EC] text-[#1E5635]'
+          ? 'bg-emerald-500'
           : statusKey === 'error'
-            ? 'border-[#C0392B] bg-[#FCE8E6] text-[#8E261B]'
-            : 'border-[#B8AA95] bg-[#EDE5D4] text-[#5C5044]';
+            ? 'bg-rose-500'
+            : 'bg-zinc-400/60';
 
   const defaultModels = PROVIDER_CATALOG[office.defaultProvider].models;
   const hasDefaultModelInCatalog = defaultModels.some((m) => m.id === office.defaultModel);
 
   return (
-    <div className="studio-frame flex h-full min-h-[440px] min-w-0 flex-col overflow-hidden">
-      {/* Studio Tabs */}
-      <div className="grid grid-cols-3 border-b-2 border-[#2A211B] bg-[#EDE5D4] text-xs font-bold">
-        <button
-          type="button"
-          onClick={() => onTabChange('live')}
-          className={`inline-flex items-center justify-center gap-1.5 border-r border-[#D7CCB8] py-2.5 transition ${
-            activeTab === 'live'
-              ? 'bg-[#FBF8F1] text-[#E0532F] shadow-[inset_0_-3px_0_#E0532F]'
-              : 'text-[#6B5F52] hover:bg-[#F5EFE2] hover:text-[#1F1A17]'
-          }`}
-        >
-          <Radio className="h-3.5 w-3.5 shrink-0" />
-          <span className="truncate">{t(locale, 'inspector.tabLive')}</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => onTabChange('deliverables')}
-          className={`inline-flex items-center justify-center gap-1.5 border-r border-[#D7CCB8] py-2.5 transition ${
-            activeTab === 'deliverables'
-              ? 'bg-[#FBF8F1] text-[#E0532F] shadow-[inset_0_-3px_0_#E0532F]'
-              : 'text-[#6B5F52] hover:bg-[#F5EFE2] hover:text-[#1F1A17]'
-          }`}
-        >
-          <FileText className="h-3.5 w-3.5 shrink-0" />
-          <span className="truncate">{t(locale, 'inspector.tabDeliverables')}</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => onTabChange('config')}
-          className={`inline-flex items-center justify-center gap-1.5 py-2.5 transition ${
-            activeTab === 'config'
-              ? 'bg-[#FBF8F1] text-[#E0532F] shadow-[inset_0_-3px_0_#E0532F]'
-              : 'text-[#6B5F52] hover:bg-[#F5EFE2] hover:text-[#1F1A17]'
-          }`}
-        >
-          <Settings2 className="h-3.5 w-3.5 shrink-0" />
-          <span className="truncate">{t(locale, 'inspector.tabConfig')}</span>
-        </button>
+    <div className="app-card flex h-full min-h-[460px] min-w-0 flex-col overflow-hidden rounded-2xl">
+      {/* Refined Underline Tabs */}
+      <div
+        className="grid grid-cols-3 border-b px-2 pt-1 text-xs font-medium"
+        style={{ borderColor: 'var(--border)' }}
+      >
+        {(
+          [
+            { id: 'live', label: t(locale, 'inspector.tabLive'), icon: <Radio className="h-3.5 w-3.5" /> },
+            {
+              id: 'deliverables',
+              label: t(locale, 'inspector.tabDeliverables'),
+              icon: <FileText className="h-3.5 w-3.5" />,
+            },
+            {
+              id: 'config',
+              label: t(locale, 'inspector.tabConfig'),
+              icon: <Settings2 className="h-3.5 w-3.5" />,
+            },
+          ] as const
+        ).map((tab) => {
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => onTabChange(tab.id)}
+              className="relative inline-flex items-center justify-center gap-1.5 py-2.5 transition"
+              style={{ color: active ? 'var(--text)' : 'var(--muted)' }}
+            >
+              {tab.icon}
+              <span className="truncate font-semibold">{tab.label}</span>
+              {active && (
+                <span
+                  className="absolute inset-x-3 bottom-0 h-[2px] rounded-full"
+                  style={{ backgroundColor: 'var(--accent)' }}
+                />
+              )}
+            </button>
+          );
+        })}
       </div>
 
-      {/* Tab Content */}
-      <div className="flex-1 overflow-y-auto p-3.5 sm:p-4">
+      {/* Content */}
+      <div className="flex-1 overflow-y-auto p-4">
         {activeTab === 'live' && (
-          <div className="flex h-full flex-col gap-3">
+          <div className="flex h-full flex-col gap-3.5">
             {selectedAgent ? (
               <>
                 {/* Agent Dossier Header */}
-                <div className="border-2 border-[#2A211B] bg-[#F5EFE2] p-3">
+                <div
+                  className="rounded-xl border p-3.5"
+                  style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
+                >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-3">
-                      <div className="relative shrink-0 border-2 border-[#2A211B] bg-[#FBF8F1] p-1 shadow-[2px_2px_0_#2A211B]">
-                        <AgentAvatar avatarId={selectedAgent.avatarId} size={36} />
-                        <span className="absolute -bottom-1.5 -right-1.5 border border-[#2A211B] bg-[#2A211B] px-1 font-mono text-[9px] font-bold text-[#FBF8F1]">
-                          {t(locale, 'common.desk')}
-                          {selectedAgent.deskSlot + 1}
-                        </span>
-                      </div>
+                      <span
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl font-mono text-xs font-bold text-white shadow-sm"
+                        style={{
+                          backgroundColor:
+                            AVATAR_PALETTES[selectedAgent.avatarId]?.shirt ?? '#3b82f6',
+                        }}
+                      >
+                        {t(locale, 'common.desk')}
+                        {selectedAgent.deskSlot + 1}
+                      </span>
                       <div className="min-w-0">
-                        <div className="truncate text-sm font-extrabold text-[#1F1A17]">
+                        <div className="truncate text-sm font-bold" style={{ color: 'var(--text)' }}>
                           {selectedAgent.name}
-                          <span className="ml-1.5 font-medium text-[#6B5F52]">
+                          <span className="ml-1.5 font-normal" style={{ color: 'var(--muted)' }}>
                             · {selectedAgent.role}
                           </span>
                         </div>
                         {resolvedModel && (
-                          <div className="mt-0.5 truncate font-mono text-[11px] text-[#6B5F52]">
+                          <div
+                            className="mt-0.5 truncate font-mono text-[11px]"
+                            style={{ color: 'var(--muted)' }}
+                          >
                             {PROVIDER_CATALOG[resolvedModel.provider].name} / {resolvedModel.model}
                           </div>
                         )}
@@ -238,24 +249,33 @@ export function InspectorPanel({
                     </div>
 
                     <span
-                      className={`shrink-0 border px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wide ${statusPillStyle}`}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium"
+                      style={{
+                        backgroundColor: 'var(--surface)',
+                        borderColor: 'var(--border)',
+                        color: 'var(--text-2)',
+                      }}
                     >
-                      {t(locale, `status.${statusKey}` as I18nKey)}
+                      <span className={`h-1.5 w-1.5 rounded-full ${statusDot}`} />
+                      <span>{t(locale, `status.${statusKey}` as I18nKey)}</span>
                     </span>
                   </div>
 
                   {activeStep && (
-                    <div className="mt-2.5 flex flex-wrap gap-3 border-t border-[#D7CCB8] pt-2 font-mono text-[11px] text-[#6B5F52]">
+                    <div
+                      className="mt-3 flex flex-wrap gap-4 border-t pt-2.5 font-mono text-[11px]"
+                      style={{ borderColor: 'var(--border)', color: 'var(--muted)' }}
+                    >
                       <span>
                         {t(locale, 'inspector.duration')}:{' '}
-                        <strong className="text-[#1F1A17]">
+                        <strong style={{ color: 'var(--text)' }}>
                           {formatDuration(activeStep.startedAt, activeStep.finishedAt)}
                         </strong>
                       </span>
                       {activeStep.usage && (
                         <span>
                           {t(locale, 'inspector.tokens')}:{' '}
-                          <strong className="text-[#1F1A17]">
+                          <strong style={{ color: 'var(--text)' }}>
                             {(activeStep.usage.inputTokens ?? 0) +
                               (activeStep.usage.outputTokens ?? 0)}
                           </strong>
@@ -264,7 +284,9 @@ export function InspectorPanel({
                       {activeStep.revisionCount > 0 && (
                         <span>
                           {t(locale, 'inspector.revisions')}:{' '}
-                          <strong className="text-[#E0532F]">{activeStep.revisionCount}</strong>
+                          <strong style={{ color: 'var(--accent)' }}>
+                            {activeStep.revisionCount}
+                          </strong>
                         </span>
                       )}
                     </div>
@@ -273,16 +295,16 @@ export function InspectorPanel({
 
                 {/* Error Banner */}
                 {isErrorOnThisAgent && activeStep?.errorMessage && (
-                  <div className="border-2 border-[#C0392B] bg-[#FCE8E6] p-3 text-xs text-[#7B1E14]">
+                  <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs text-rose-500">
                     <div className="flex items-start gap-2">
-                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#C0392B]" />
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                       <div className="flex-1 font-medium">{activeStep.errorMessage}</div>
                     </div>
                     {canRetryStep && (
                       <button
                         type="button"
                         onClick={onRetryStep}
-                        className="studio-btn mt-2.5 inline-flex items-center gap-1.5 bg-[#C0392B] px-3 py-1.5 text-xs font-bold text-[#FBF8F1] hover:bg-[#A93226]"
+                        className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-rose-500"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
                         <span>{t(locale, 'inspector.retryStep')}</span>
@@ -291,51 +313,71 @@ export function InspectorPanel({
                   </div>
                 )}
 
-                {/* Output Sheet OR Idle Agent Brief */}
-                <div className="flex-1 border border-[#D7CCB8] bg-[#FFFFFF] p-3.5">
+                {/* Live Output OR Clean Agent Role Dossier */}
+                <div
+                  className="flex-1 rounded-xl border p-4"
+                  style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
+                >
                   {activeStep?.output ? (
                     <MarkdownView content={activeStep.output} locale={locale} />
                   ) : (
-                    <div className="space-y-3 text-xs">
+                    <div className="space-y-3.5 text-xs">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="border border-[#2A211B] bg-[#EDE5D4] px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-[#1F1A17]">
+                        <span
+                          className="rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase"
+                          style={{
+                            borderColor: 'var(--border)',
+                            backgroundColor: 'var(--surface-2)',
+                            color: 'var(--text-2)',
+                          }}
+                        >
                           {t(locale, 'canvas.stepProgress')} {agentOrderIdx + 1} /{' '}
                           {sortedAgents.length}
                         </span>
                         {selectedAgent.requireApproval && (
-                          <span className="inline-flex items-center gap-1 border border-[#C97D14] bg-[#FFF6D8] px-2 py-0.5 font-mono text-[10px] font-bold text-[#8A5409]">
+                          <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-500">
                             <ShieldCheck className="h-3 w-3" />
                             <span>
-                              {locale === 'es' ? 'Pausa para revisión' : 'Human approval gate'}
+                              {locale === 'es' ? 'Revisión humana activa' : 'Human approval gate'}
                             </span>
                           </span>
                         )}
                       </div>
 
                       <div>
-                        <div className="mb-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#6B5F52]">
-                          {locale === 'es' ? 'Rol en la oficina' : 'Role brief'}
+                        <div
+                          className="mb-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider"
+                          style={{ color: 'var(--muted)' }}
+                        >
+                          {locale === 'es' ? 'Especialidad asignada' : 'Assigned brief'}
                         </div>
-                        <p className="border-l-2 border-[#D7CCB8] bg-[#FBF8F1] py-2 pl-3 pr-2 leading-relaxed text-[#3B332C]">
+                        <p
+                          className="rounded-lg border p-3 leading-relaxed"
+                          style={{
+                            borderColor: 'var(--border)',
+                            backgroundColor: 'var(--surface-2)',
+                            color: 'var(--text-2)',
+                          }}
+                        >
                           {selectedAgent.systemPrompt}
                         </p>
                       </div>
 
-                      <div className="border border-dashed border-[#B8AA95] bg-[#F5EFE2]/70 p-3 text-[#5C5044]">
+                      <p className="text-[11px]" style={{ color: 'var(--muted)' }}>
                         {t(locale, 'inspector.noRunYet')}
-                      </div>
+                      </p>
                     </div>
                   )}
                 </div>
 
                 {/* Human-in-the-loop Approval Controls */}
                 {isWaitingForThisAgent && (
-                  <div className="border-2 border-[#2A211B] bg-[#FFF6D8] p-3.5 shadow-[3px_3px_0_#2A211B]">
-                    <div className="flex items-center gap-2 text-xs font-extrabold text-[#1F1A17]">
-                      <CheckCircle2 className="h-4 w-4 text-[#C97D14]" />
+                  <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4">
+                    <div className="flex items-center gap-2 text-xs font-bold text-amber-500">
+                      <CheckCircle2 className="h-4 w-4" />
                       <span>{t(locale, 'inspector.waitingTitle')}</span>
                     </div>
-                    <p className="mt-1 text-xs text-[#5C5044]">
+                    <p className="mt-1 text-xs" style={{ color: 'var(--text-2)' }}>
                       {t(locale, 'inspector.waitingSubtitle')}
                     </p>
                     <textarea
@@ -343,13 +385,13 @@ export function InspectorPanel({
                       onChange={(e) => setFeedback(e.target.value)}
                       rows={2}
                       placeholder={t(locale, 'inspector.feedbackPlaceholder')}
-                      className="mt-2.5 w-full resize-none border-2 border-[#2A211B] bg-[#FFFFFF] px-2.5 py-2 text-xs text-[#1F1A17] placeholder-[#8C7E6D] focus:outline-none"
+                      className="app-input mt-2.5 w-full resize-none rounded-lg px-3 py-2 text-xs"
                     />
-                    <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <button
                         type="button"
                         onClick={handleApproveClick}
-                        className="studio-btn inline-flex min-h-[42px] items-center justify-center gap-1.5 bg-[#2E7D4F] px-3 py-2 text-xs font-bold text-[#FBF8F1] hover:bg-[#256941]"
+                        className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500"
                       >
                         <Check className="h-4 w-4" />
                         <span>{t(locale, 'inspector.approve')}</span>
@@ -357,9 +399,9 @@ export function InspectorPanel({
                       <button
                         type="button"
                         onClick={handleRevisionClick}
-                        className="studio-btn inline-flex min-h-[42px] items-center justify-center gap-1.5 bg-[#FBF8F1] px-3 py-2 text-xs font-bold text-[#1F1A17] hover:bg-[#EDE5D4]"
+                        className="app-btn-secondary inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold"
                       >
-                        <RefreshCw className="h-3.5 w-3.5 text-[#E0532F]" />
+                        <RefreshCw className="h-3.5 w-3.5 text-amber-500" />
                         <span>{t(locale, 'inspector.requestRevision')}</span>
                       </button>
                     </div>
@@ -367,7 +409,9 @@ export function InspectorPanel({
                 )}
               </>
             ) : (
-              <p className="text-xs text-[#6B5F52]">{t(locale, 'inspector.noAgentSelected')}</p>
+              <p className="text-xs" style={{ color: 'var(--muted)' }}>
+                {t(locale, 'inspector.noAgentSelected')}
+              </p>
             )}
           </div>
         )}
@@ -380,10 +424,10 @@ export function InspectorPanel({
                   <button
                     type="button"
                     onClick={handleCopyFinal}
-                    className="studio-btn inline-flex items-center gap-1.5 bg-[#F5EFE2] px-3 py-2 text-xs font-bold text-[#1F1A17] hover:bg-[#EDE5D4]"
+                    className="app-btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold"
                   >
                     {copiedFinal ? (
-                      <Check className="h-3.5 w-3.5 text-[#2E7D4F]" />
+                      <Check className="h-3.5 w-3.5 text-emerald-500" />
                     ) : (
                       <Copy className="h-3.5 w-3.5" />
                     )}
@@ -396,7 +440,7 @@ export function InspectorPanel({
                   <button
                     type="button"
                     onClick={handleDownloadMd}
-                    className="studio-btn inline-flex items-center gap-1.5 bg-[#E0532F] px-3 py-2 text-xs font-bold text-[#FBF8F1] hover:bg-[#C84322]"
+                    className="app-btn-primary inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold"
                   >
                     <Download className="h-3.5 w-3.5" />
                     <span>{t(locale, 'inspector.downloadMd')}</span>
@@ -408,14 +452,27 @@ export function InspectorPanel({
                   .map((step, i) => (
                     <div
                       key={step.agentId}
-                      className="border-2 border-[#2A211B] bg-[#FFFFFF] p-3.5"
+                      className="rounded-xl border p-4"
+                      style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
                     >
-                      <div className="mb-2 flex items-center justify-between border-b border-[#D7CCB8] pb-2 text-xs">
-                        <span className="font-extrabold text-[#1F1A17]">
+                      <div
+                        className="mb-2.5 flex items-center justify-between border-b pb-2 text-xs"
+                        style={{ borderColor: 'var(--border)' }}
+                      >
+                        <span className="font-bold" style={{ color: 'var(--text)' }}>
                           {i + 1}. {step.agentName}{' '}
-                          <span className="font-medium text-[#6B5F52]">({step.agentRole})</span>
+                          <span className="font-normal" style={{ color: 'var(--muted)' }}>
+                            ({step.agentRole})
+                          </span>
                         </span>
-                        <span className="border border-[#B8AA95] bg-[#EDE5D4] px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-[#5C5044]">
+                        <span
+                          className="rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium"
+                          style={{
+                            borderColor: 'var(--border)',
+                            backgroundColor: 'var(--surface-2)',
+                            color: 'var(--muted)',
+                          }}
+                        >
                           {t(locale, `status.${step.status}` as I18nKey)}
                         </span>
                       </div>
@@ -424,7 +481,10 @@ export function InspectorPanel({
                   ))}
               </>
             ) : (
-              <div className="border border-dashed border-[#B8AA95] bg-[#F5EFE2]/70 p-4 text-xs text-[#6B5F52]">
+              <div
+                className="rounded-xl border border-dashed p-5 text-center text-xs"
+                style={{ borderColor: 'var(--border-strong)', color: 'var(--muted)' }}
+              >
                 {t(locale, 'inspector.noDeliverables')}
               </div>
             )}
@@ -434,8 +494,14 @@ export function InspectorPanel({
         {activeTab === 'config' && draft && selectedAgent && (
           <form onSubmit={handleSaveDraft} className="space-y-4 text-xs">
             {/* Office Default Model */}
-            <div className="border-2 border-[#2A211B] bg-[#F5EFE2] p-3">
-              <div className="mb-2 font-mono text-[10px] font-bold uppercase tracking-wider text-[#5C5044]">
+            <div
+              className="rounded-xl border p-3.5"
+              style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
+            >
+              <div
+                className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-wider"
+                style={{ color: 'var(--muted)' }}
+              >
                 {t(locale, 'config.officeDefaultModel')}
               </div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -445,7 +511,7 @@ export function InspectorPanel({
                     const p = e.target.value as ProviderId;
                     onUpdateOfficeDefaults(p, PROVIDER_CATALOG[p].defaultModel);
                   }}
-                  className="border-2 border-[#2A211B] bg-[#FBF8F1] px-2.5 py-2 text-xs font-semibold text-[#1F1A17]"
+                  className="app-input rounded-lg px-2.5 py-2 text-xs font-medium"
                 >
                   {PROVIDER_LIST.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -456,7 +522,7 @@ export function InspectorPanel({
                 <select
                   value={office.defaultModel}
                   onChange={(e) => onUpdateOfficeDefaults(office.defaultProvider, e.target.value)}
-                  className="border-2 border-[#2A211B] bg-[#FBF8F1] px-2.5 py-2 text-xs font-semibold text-[#1F1A17]"
+                  className="app-input rounded-lg px-2.5 py-2 text-xs font-medium"
                 >
                   {!hasDefaultModelInCatalog && (
                     <option value={office.defaultModel}>{office.defaultModel}</option>
@@ -473,55 +539,63 @@ export function InspectorPanel({
             {/* Agent Details */}
             <div className="grid grid-cols-2 gap-2.5">
               <label className="space-y-1">
-                <span className="font-semibold text-[#5C5044]">{t(locale, 'config.agentName')}</span>
+                <span className="font-medium" style={{ color: 'var(--muted)' }}>
+                  {t(locale, 'config.agentName')}
+                </span>
                 <input
                   type="text"
                   maxLength={60}
                   value={draft.name}
                   onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                   required
-                  className="w-full border-2 border-[#2A211B] bg-[#FFFFFF] px-2.5 py-2 text-xs font-medium text-[#1F1A17]"
+                  className="app-input w-full rounded-lg px-2.5 py-2 text-xs"
                 />
               </label>
               <label className="space-y-1">
-                <span className="font-semibold text-[#5C5044]">{t(locale, 'config.agentRole')}</span>
+                <span className="font-medium" style={{ color: 'var(--muted)' }}>
+                  {t(locale, 'config.agentRole')}
+                </span>
                 <input
                   type="text"
                   maxLength={60}
                   value={draft.role}
                   onChange={(e) => setDraft({ ...draft, role: e.target.value })}
                   required
-                  className="w-full border-2 border-[#2A211B] bg-[#FFFFFF] px-2.5 py-2 text-xs font-medium text-[#1F1A17]"
+                  className="app-input w-full rounded-lg px-2.5 py-2 text-xs"
                 />
               </label>
             </div>
 
-            {/* Real Pixel Portrait Picker */}
+            {/* Color / Outfit Picker */}
             <div className="space-y-1.5">
-              <span className="font-semibold text-[#5C5044]">{t(locale, 'config.avatar')}</span>
+              <span className="font-medium" style={{ color: 'var(--muted)' }}>
+                {t(locale, 'config.avatar')}
+              </span>
               <div className="flex flex-wrap gap-2">
                 {AVATAR_IDS.map((id: AvatarId) => (
                   <button
                     key={id}
                     type="button"
                     onClick={() => setDraft({ ...draft, avatarId: id })}
-                    className={`flex items-center justify-center border-2 p-1 transition ${
-                      draft.avatarId === id
-                        ? 'border-[#E0532F] bg-[#FFF6D8] shadow-[2px_2px_0_#2A211B]'
-                        : 'border-[#D7CCB8] bg-[#F5EFE2] hover:border-[#2A211B]'
+                    className={`flex h-8 w-8 items-center justify-center rounded-lg border-2 transition ${
+                      draft.avatarId === id ? 'scale-105 ring-2 ring-[var(--accent)]' : 'opacity-80 hover:opacity-100'
                     }`}
+                    style={{
+                      backgroundColor: AVATAR_PALETTES[id].shirt,
+                      borderColor: draft.avatarId === id ? '#ffffff' : 'transparent',
+                    }}
                     title={id}
-                  >
-                    <AgentAvatar avatarId={id} size={28} />
-                  </button>
+                  />
                 ))}
               </div>
             </div>
 
-            {/* Optional Per-Agent Model Override */}
+            {/* Per-Agent Model Override */}
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <label className="space-y-1">
-                <span className="font-semibold text-[#5C5044]">{t(locale, 'config.provider')}</span>
+                <span className="font-medium" style={{ color: 'var(--muted)' }}>
+                  {t(locale, 'config.provider')}
+                </span>
                 <select
                   value={draft.provider ?? ''}
                   onChange={(e) => {
@@ -532,7 +606,7 @@ export function InspectorPanel({
                       model: val ? PROVIDER_CATALOG[val].defaultModel : undefined,
                     });
                   }}
-                  className="w-full border-2 border-[#2A211B] bg-[#FFFFFF] px-2.5 py-2 text-xs font-medium text-[#1F1A17]"
+                  className="app-input w-full rounded-lg px-2.5 py-2 text-xs"
                 >
                   <option value="">{t(locale, 'config.inheritOffice')}</option>
                   {PROVIDER_LIST.map((p) => (
@@ -544,7 +618,9 @@ export function InspectorPanel({
               </label>
 
               <label className="space-y-1">
-                <span className="font-semibold text-[#5C5044]">{t(locale, 'config.model')}</span>
+                <span className="font-medium" style={{ color: 'var(--muted)' }}>
+                  {t(locale, 'config.model')}
+                </span>
                 <input
                   type="text"
                   value={draft.model ?? ''}
@@ -552,14 +628,14 @@ export function InspectorPanel({
                     setDraft({ ...draft, model: e.target.value.trim() || undefined })
                   }
                   placeholder={t(locale, 'config.customModelPlaceholder')}
-                  className="w-full border-2 border-[#2A211B] bg-[#FFFFFF] px-2.5 py-2 font-mono text-xs text-[#1F1A17] placeholder-[#8C7E6D]"
+                  className="app-input w-full rounded-lg px-2.5 py-2 font-mono text-xs"
                 />
               </label>
             </div>
 
             {/* System Prompt */}
             <label className="block space-y-1">
-              <span className="font-semibold text-[#5C5044]">
+              <span className="font-medium" style={{ color: 'var(--muted)' }}>
                 {t(locale, 'config.systemPrompt')}
               </span>
               <textarea
@@ -567,19 +643,22 @@ export function InspectorPanel({
                 onChange={(e) => setDraft({ ...draft, systemPrompt: e.target.value })}
                 rows={4}
                 required
-                className="w-full border-2 border-[#2A211B] bg-[#FFFFFF] p-2.5 text-xs leading-relaxed text-[#1F1A17]"
+                className="app-input w-full rounded-lg p-2.5 text-xs leading-relaxed"
               />
             </label>
 
             {/* Approval Toggle */}
-            <label className="flex cursor-pointer items-center gap-2 border border-[#D7CCB8] bg-[#F5EFE2] p-2.5">
+            <label
+              className="flex cursor-pointer items-center gap-2.5 rounded-xl border p-3"
+              style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface-2)' }}
+            >
               <input
                 type="checkbox"
                 checked={draft.requireApproval}
                 onChange={(e) => setDraft({ ...draft, requireApproval: e.target.checked })}
-                className="h-4 w-4 accent-[#E0532F]"
+                className="h-4 w-4 accent-[var(--accent)]"
               />
-              <span className="font-medium text-[#1F1A17]">
+              <span className="font-medium" style={{ color: 'var(--text)' }}>
                 {t(locale, 'config.requireApproval')}
               </span>
             </label>
@@ -591,7 +670,7 @@ export function InspectorPanel({
                   type="button"
                   disabled={agentOrderIdx <= 0}
                   onClick={() => onMoveAgent(selectedAgent.id, 'up')}
-                  className="studio-btn-flat inline-flex items-center gap-1 bg-[#F5EFE2] px-2.5 py-1.5 font-semibold text-[#1F1A17] hover:bg-[#EDE5D4] disabled:opacity-40"
+                  className="app-btn-secondary inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 font-medium disabled:opacity-40"
                 >
                   <ArrowUp className="h-3.5 w-3.5" />
                   <span>{t(locale, 'config.moveUp')}</span>
@@ -600,7 +679,7 @@ export function InspectorPanel({
                   type="button"
                   disabled={agentOrderIdx < 0 || agentOrderIdx >= sortedAgents.length - 1}
                   onClick={() => onMoveAgent(selectedAgent.id, 'down')}
-                  className="studio-btn-flat inline-flex items-center gap-1 bg-[#F5EFE2] px-2.5 py-1.5 font-semibold text-[#1F1A17] hover:bg-[#EDE5D4] disabled:opacity-40"
+                  className="app-btn-secondary inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 font-medium disabled:opacity-40"
                 >
                   <ArrowDown className="h-3.5 w-3.5" />
                   <span>{t(locale, 'config.moveDown')}</span>
@@ -612,7 +691,7 @@ export function InspectorPanel({
                   <button
                     type="button"
                     onClick={() => onRemoveAgent(selectedAgent.id)}
-                    className="studio-btn-flat inline-flex items-center gap-1 border-[#C0392B] bg-[#FCE8E6] px-2.5 py-1.5 font-semibold text-[#C0392B] hover:bg-[#F9D5D0]"
+                    className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-2 font-medium text-rose-500 transition hover:bg-rose-500/20"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     <span>{t(locale, 'config.removeAgent')}</span>
@@ -620,7 +699,7 @@ export function InspectorPanel({
                 )}
                 <button
                   type="submit"
-                  className="studio-btn bg-[#E0532F] px-4 py-1.5 font-bold text-[#FBF8F1] hover:bg-[#C84322]"
+                  className="app-btn-primary rounded-lg px-4 py-2 font-semibold"
                 >
                   {t(locale, 'config.save')}
                 </button>

@@ -25,45 +25,58 @@ export function HistoryModal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F1A17]/55 p-4 backdrop-blur-[2px]">
-      <div className="studio-frame flex max-h-[82vh] w-full max-w-lg flex-col overflow-hidden">
-        <div className="flex items-center justify-between border-b-2 border-[#2A211B] bg-[#EDE5D4] px-5 py-3.5">
-          <div className="flex items-center gap-2 text-sm font-extrabold text-[#1F1A17]">
-            <History className="h-4 w-4 text-[#3E6FB0]" />
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
+      <div className="app-card flex max-h-[82vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl">
+        <div
+          className="flex items-center justify-between border-b px-5 py-4"
+          style={{ borderColor: 'var(--border)' }}
+        >
+          <div className="flex items-center gap-2 text-sm font-bold" style={{ color: 'var(--text)' }}>
+            <History className="h-4 w-4" style={{ color: 'var(--accent)' }} />
             <span>{t(locale, 'history.title')}</span>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="studio-btn-flat bg-[#FBF8F1] p-1 text-[#1F1A17] hover:bg-[#F5EFE2]"
+            className="rounded-lg p-1.5 transition hover:bg-[var(--surface-hover)]"
+            style={{ color: 'var(--muted)' }}
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <div className="flex-1 space-y-2.5 overflow-y-auto p-5 text-xs">
-          <p className="text-[#6B5F52]">{t(locale, 'history.subtitle')}</p>
+          <p style={{ color: 'var(--muted)' }}>{t(locale, 'history.subtitle')}</p>
 
           {runs.length === 0 ? (
-            <div className="border border-dashed border-[#B8AA95] bg-[#F5EFE2] p-6 text-center text-[#6B5F52]">
+            <div
+              className="rounded-xl border border-dashed p-6 text-center"
+              style={{ borderColor: 'var(--border-strong)', color: 'var(--muted)' }}
+            >
               {t(locale, 'history.empty')}
             </div>
           ) : (
             runs.map((run) => (
               <div
                 key={run.id}
-                className="border-2 border-[#2A211B] bg-[#FFFFFF] p-3.5 transition hover:bg-[#FBF8F1]"
+                className="rounded-xl border p-3.5 transition hover:border-[var(--border-strong)]"
+                style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface-2)' }}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="font-extrabold text-[#1F1A17]">
+                    <div className="font-semibold" style={{ color: 'var(--text)' }}>
                       {run.officeName}{' '}
-                      <span className="ml-1 border border-[#2A211B] bg-[#EDE5D4] px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#1F1A17]">
+                      <span
+                        className="ml-1 rounded px-1.5 py-0.5 font-mono text-[10px] uppercase"
+                        style={{ backgroundColor: 'var(--surface)', color: 'var(--muted)' }}
+                      >
                         {run.mode}
                       </span>
                     </div>
-                    <p className="mt-1 line-clamp-2 text-[#3B332C]">{run.prompt}</p>
-                    <div className="mt-1.5 font-mono text-[10px] text-[#6B5F52]">
+                    <p className="mt-1 line-clamp-2" style={{ color: 'var(--text-2)' }}>
+                      {run.prompt}
+                    </p>
+                    <div className="mt-1.5 font-mono text-[10px]" style={{ color: 'var(--muted)' }}>
                       {new Date(run.createdAt).toLocaleString(locale === 'es' ? 'es-AR' : 'en-US')} ·{' '}
                       {t(locale, `status.${run.status}` as I18nKey)}
                     </div>
@@ -75,7 +88,7 @@ export function HistoryModal({
                         onSelectRun(run);
                         onClose();
                       }}
-                      className="studio-btn-flat bg-[#F5EFE2] px-2.5 py-1.5 font-bold text-[#1F1A17] hover:bg-[#FFF6D8]"
+                      className="app-btn-secondary rounded-lg px-2.5 py-1.5 font-medium"
                     >
                       {t(locale, 'history.open')}
                     </button>
@@ -83,7 +96,8 @@ export function HistoryModal({
                       type="button"
                       onClick={() => onDeleteRun(run.id)}
                       aria-label={t(locale, 'history.delete')}
-                      className="p-1.5 text-[#6B5F52] hover:bg-[#FCE8E6] hover:text-[#C0392B]"
+                      className="rounded-lg p-1.5 transition hover:bg-rose-500/15 hover:text-rose-500"
+                      style={{ color: 'var(--muted)' }}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>

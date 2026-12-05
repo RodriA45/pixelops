@@ -2,25 +2,31 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Building2,
   CopyPlus,
   Download,
   History,
   KeyRound,
-  MoreVertical,
+  LayoutGrid,
+  MoreHorizontal,
   Plus,
   RotateCcw,
+  SunMedium,
   Trash2,
   Upload,
 } from 'lucide-react';
-import type { Locale, OfficeConfig, RunMode } from '@/lib/types';
-import { t } from '@/lib/i18n';
+import type { Locale, OfficeConfig, RunMode, SceneId } from '@/lib/types';
+import { t, type I18nKey } from '@/lib/i18n';
+import { SCENE_LIST } from '@/lib/canvas/scenes';
 
 interface TopBarProps {
   locale: Locale;
+  scene: SceneId;
   offices: OfficeConfig[];
   activeOfficeId: string;
   mode: RunMode;
   hasAnyKeyOrEnv: boolean;
+  onSceneChange: (scene: SceneId) => void;
   onSelectOffice: (officeId: string) => void;
   onCreateOffice: () => void;
   onDuplicateOffice: () => void;
@@ -34,12 +40,20 @@ interface TopBarProps {
   onOpenHistory: () => void;
 }
 
+const SCENE_ICON: Record<SceneId, React.ReactNode> = {
+  tower: <Building2 className="h-3.5 w-3.5" />,
+  studio: <LayoutGrid className="h-3.5 w-3.5" />,
+  loft: <SunMedium className="h-3.5 w-3.5" />,
+};
+
 export function TopBar({
   locale,
+  scene,
   offices,
   activeOfficeId,
   mode,
   hasAnyKeyOrEnv,
+  onSceneChange,
   onSelectOffice,
   onCreateOffice,
   onDuplicateOffice,
@@ -84,31 +98,35 @@ export function TopBar({
   };
 
   return (
-    <header className="sticky top-0 z-30 border-b-2 border-[#2A211B] bg-[#FBF8F1]">
-      <div className="mx-auto flex w-full max-w-[1480px] flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-5">
-        {/* Left: Brand + Office Switcher */}
-        <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
+    <header
+      className="sticky top-0 z-30 border-b backdrop-blur-md"
+      style={{
+        backgroundColor: 'color-mix(in srgb, var(--surface) 88%, transparent)',
+        borderColor: 'var(--border)',
+      }}
+    >
+      <div className="mx-auto flex w-full max-w-[1520px] flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 sm:px-6">
+        {/* Left: Brand + Office Selector */}
+        <div className="flex w-full min-w-0 items-center gap-2.5 sm:w-auto">
           <div className="flex shrink-0 items-center gap-2.5">
-            <span className="font-pixel flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[#2A211B] bg-[#E0532F] text-xs font-bold text-[#FBF8F1] shadow-[2px_2px_0_#2A211B]">
+            <span
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-mono text-[11px] font-bold tracking-tighter"
+              style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
+            >
               PO
             </span>
-            <div className="hidden leading-none md:block">
-              <div className="font-pixel text-sm font-bold tracking-tight text-[#1F1A17]">
-                {t(locale, 'app.brand')}
-              </div>
-              <div className="mt-1 font-mono text-[10px] uppercase tracking-wider text-[#6B5F52]">
-                {t(locale, 'app.subtitle')}
-              </div>
-            </div>
+            <span className="text-sm font-bold tracking-tight" style={{ color: 'var(--text)' }}>
+              {t(locale, 'app.brand')}
+            </span>
           </div>
 
-          <span className="hidden h-5 w-[1.5px] bg-[#D7CCB8] md:inline-block" />
+          <span className="h-4 w-px shrink-0" style={{ backgroundColor: 'var(--border-strong)' }} />
 
           <select
             aria-label={t(locale, 'topbar.office')}
             value={activeOfficeId}
             onChange={(e) => onSelectOffice(e.target.value)}
-            className="min-w-0 flex-1 truncate border-2 border-[#2A211B] bg-[#F5EFE2] px-2.5 py-1.5 text-xs font-semibold text-[#1F1A17] focus:bg-[#FBF8F1] focus:outline-none sm:w-[215px] sm:flex-initial"
+            className="app-input min-w-0 flex-1 truncate rounded-lg px-2.5 py-1.5 text-xs font-medium sm:w-[200px] sm:flex-initial"
           >
             {offices.map((o) => (
               <option key={o.id} value={o.id}>
@@ -117,28 +135,28 @@ export function TopBar({
             ))}
           </select>
 
-          {/* Office Actions Menu */}
+          {/* Office Options Menu */}
           <div ref={menuContainerRef} className="relative shrink-0">
             <button
               type="button"
               onClick={() => setMenuOpen((v) => !v)}
               aria-label={t(locale, 'topbar.menu')}
-              className="studio-btn-flat inline-flex h-8 w-8 items-center justify-center bg-[#F5EFE2] text-[#1F1A17] hover:bg-[#EDE5D4]"
+              className="app-btn-secondary inline-flex h-8 w-8 items-center justify-center rounded-lg"
             >
-              <MoreVertical className="h-4 w-4" />
+              <MoreHorizontal className="h-4 w-4" />
             </button>
 
             {menuOpen && (
-              <div className="studio-frame absolute left-0 z-40 mt-1.5 w-52 p-1 text-xs">
+              <div className="app-card absolute left-0 z-40 mt-2 w-52 overflow-hidden rounded-xl p-1 text-xs">
                 <button
                   type="button"
                   onClick={() => {
                     setMenuOpen(false);
                     onCreateOffice();
                   }}
-                  className="flex w-full items-center gap-2 px-2.5 py-2 text-left font-medium text-[#1F1A17] hover:bg-[#EDE5D4]"
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left font-medium transition hover:bg-[var(--surface-hover)]"
                 >
-                  <Plus className="h-3.5 w-3.5 text-[#E0532F]" />
+                  <Plus className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
                   <span>{t(locale, 'topbar.newOffice')}</span>
                 </button>
                 <button
@@ -147,9 +165,9 @@ export function TopBar({
                     setMenuOpen(false);
                     onDuplicateOffice();
                   }}
-                  className="flex w-full items-center gap-2 px-2.5 py-2 text-left font-medium text-[#1F1A17] hover:bg-[#EDE5D4]"
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left font-medium transition hover:bg-[var(--surface-hover)]"
                 >
-                  <CopyPlus className="h-3.5 w-3.5 text-[#3E6FB0]" />
+                  <CopyPlus className="h-3.5 w-3.5 text-sky-500" />
                   <span>{t(locale, 'topbar.duplicateOffice')}</span>
                 </button>
                 <button
@@ -158,17 +176,17 @@ export function TopBar({
                     setMenuOpen(false);
                     onExportJson();
                   }}
-                  className="flex w-full items-center gap-2 px-2.5 py-2 text-left font-medium text-[#1F1A17] hover:bg-[#EDE5D4]"
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left font-medium transition hover:bg-[var(--surface-hover)]"
                 >
-                  <Download className="h-3.5 w-3.5 text-[#2E7D4F]" />
+                  <Download className="h-3.5 w-3.5 text-emerald-500" />
                   <span>{t(locale, 'topbar.exportJson')}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="flex w-full items-center gap-2 px-2.5 py-2 text-left font-medium text-[#1F1A17] hover:bg-[#EDE5D4]"
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left font-medium transition hover:bg-[var(--surface-hover)]"
                 >
-                  <Upload className="h-3.5 w-3.5 text-[#7A5BA6]" />
+                  <Upload className="h-3.5 w-3.5 text-violet-500" />
                   <span>{t(locale, 'topbar.importJson')}</span>
                 </button>
                 <button
@@ -177,21 +195,22 @@ export function TopBar({
                     setMenuOpen(false);
                     onResetTemplates();
                   }}
-                  className="flex w-full items-center gap-2 px-2.5 py-2 text-left font-medium text-[#6B5F52] hover:bg-[#EDE5D4] hover:text-[#1F1A17]"
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left font-medium transition hover:bg-[var(--surface-hover)]"
+                  style={{ color: 'var(--muted)' }}
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   <span>{t(locale, 'topbar.resetTemplates')}</span>
                 </button>
                 {offices.length > 1 && (
                   <>
-                    <div className="my-1 border-t border-[#D7CCB8]" />
+                    <div className="my-1 h-px" style={{ backgroundColor: 'var(--border)' }} />
                     <button
                       type="button"
                       onClick={() => {
                         setMenuOpen(false);
                         onDeleteOffice();
                       }}
-                      className="flex w-full items-center gap-2 px-2.5 py-2 text-left font-semibold text-[#C0392B] hover:bg-[#FCE8E6]"
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left font-medium text-rose-500 transition hover:bg-rose-500/10"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       <span>{t(locale, 'topbar.deleteOffice')}</span>
@@ -210,58 +229,95 @@ export function TopBar({
           </div>
         </div>
 
-        {/* Right: Mode Toggle + Language + API Keys + History */}
+        {/* Center: 3-Scene Architectural Style Switcher */}
+        <div
+          className="inline-flex w-full items-center justify-between gap-0.5 rounded-xl border p-0.5 text-xs sm:w-auto sm:justify-center"
+          style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
+          aria-label={t(locale, 'scene.label')}
+        >
+          {SCENE_LIST.map((id) => {
+            const active = scene === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => onSceneChange(id)}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 font-semibold transition sm:flex-initial"
+                style={
+                  active
+                    ? {
+                        backgroundColor: 'var(--surface)',
+                        color: 'var(--text)',
+                        boxShadow: '0 1px 3px rgba(0,0,0,0.12)',
+                      }
+                    : { color: 'var(--muted)' }
+                }
+              >
+                {SCENE_ICON[id]}
+                <span>{t(locale, `scene.${id}` as I18nKey)}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Right: Mode + Language + API Keys + History */}
         <div className="flex w-full items-center justify-between gap-1.5 sm:w-auto sm:justify-end sm:gap-2">
-          {/* Demo | Real segmented toggle */}
+          {/* Demo | Real */}
           <div
-            className="inline-flex border-2 border-[#2A211B] bg-[#EDE5D4] p-0.5 text-[11px]"
+            className="inline-flex rounded-lg border p-0.5 text-[11px]"
+            style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
             title={mode === 'demo' ? t(locale, 'mode.demoHint') : t(locale, 'mode.realHint')}
           >
             <button
               type="button"
               onClick={() => onModeChange('demo')}
-              className={`px-2 py-1 font-bold transition sm:px-2.5 ${
+              className="rounded-md px-2.5 py-1 font-semibold transition"
+              style={
                 mode === 'demo'
-                  ? 'bg-[#E0532F] text-[#FBF8F1]'
-                  : 'text-[#6B5F52] hover:text-[#1F1A17]'
-              }`}
+                  ? { backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }
+                  : { color: 'var(--muted)' }
+              }
             >
               {t(locale, 'mode.demo')}
             </button>
             <button
               type="button"
               onClick={() => onModeChange('real')}
-              className={`px-2 py-1 font-bold transition sm:px-2.5 ${
-                mode === 'real'
-                  ? 'bg-[#2E7D4F] text-[#FBF8F1]'
-                  : 'text-[#6B5F52] hover:text-[#1F1A17]'
+              className={`rounded-md px-2.5 py-1 font-semibold transition ${
+                mode === 'real' ? 'bg-emerald-600 text-white' : ''
               }`}
+              style={mode === 'real' ? undefined : { color: 'var(--muted)' }}
             >
               {t(locale, 'mode.real')}
             </button>
           </div>
 
-          {/* ES | EN switcher */}
-          <div className="inline-flex border-2 border-[#2A211B] bg-[#EDE5D4] p-0.5 font-mono text-[11px] font-bold">
+          {/* ES | EN */}
+          <div
+            className="inline-flex rounded-lg border p-0.5 font-mono text-[11px] font-semibold"
+            style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
+          >
             <button
               type="button"
               onClick={() => onLocaleChange('es')}
-              className={`px-1.5 py-1 transition sm:px-2 ${
+              className="rounded-md px-2 py-1 transition"
+              style={
                 locale === 'es'
-                  ? 'bg-[#2A211B] text-[#FBF8F1]'
-                  : 'text-[#6B5F52] hover:text-[#1F1A17]'
-              }`}
+                  ? { backgroundColor: 'var(--surface)', color: 'var(--text)' }
+                  : { color: 'var(--muted)' }
+              }
             >
               ES
             </button>
             <button
               type="button"
               onClick={() => onLocaleChange('en')}
-              className={`px-1.5 py-1 transition sm:px-2 ${
+              className="rounded-md px-2 py-1 transition"
+              style={
                 locale === 'en'
-                  ? 'bg-[#2A211B] text-[#FBF8F1]'
-                  : 'text-[#6B5F52] hover:text-[#1F1A17]'
-              }`}
+                  ? { backgroundColor: 'var(--surface)', color: 'var(--text)' }
+                  : { color: 'var(--muted)' }
+              }
             >
               EN
             </button>
@@ -271,13 +327,13 @@ export function TopBar({
           <button
             type="button"
             onClick={onOpenApiKeys}
-            className="studio-btn-flat inline-flex items-center gap-1.5 bg-[#F5EFE2] px-2 py-1.5 text-xs font-semibold text-[#1F1A17] hover:bg-[#EDE5D4] sm:px-2.5"
+            className="app-btn-secondary inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium"
           >
-            <KeyRound className="h-3.5 w-3.5 text-[#E0532F]" />
-            <span className="hidden sm:inline">{t(locale, 'topbar.apiKeys')}</span>
+            <KeyRound className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
+            <span className="hidden xl:inline">{t(locale, 'topbar.apiKeys')}</span>
             <span
-              className={`h-2 w-2 rounded-full border border-[#2A211B]/40 ${
-                hasAnyKeyOrEnv ? 'bg-[#2E7D4F]' : 'bg-[#D7CCB8]'
+              className={`h-1.5 w-1.5 rounded-full ${
+                hasAnyKeyOrEnv ? 'bg-emerald-500' : 'bg-zinc-400/50'
               }`}
             />
           </button>
@@ -286,10 +342,10 @@ export function TopBar({
           <button
             type="button"
             onClick={onOpenHistory}
-            className="studio-btn-flat inline-flex items-center gap-1.5 bg-[#F5EFE2] px-2 py-1.5 text-xs font-semibold text-[#1F1A17] hover:bg-[#EDE5D4] sm:px-2.5"
+            className="app-btn-secondary inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium"
           >
-            <History className="h-3.5 w-3.5 text-[#3E6FB0]" />
-            <span className="hidden md:inline">{t(locale, 'topbar.history')}</span>
+            <History className="h-3.5 w-3.5" style={{ color: 'var(--muted)' }} />
+            <span className="hidden xl:inline">{t(locale, 'topbar.history')}</span>
           </button>
         </div>
       </div>

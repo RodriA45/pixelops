@@ -109,6 +109,10 @@ const es = {
   'common.close': 'Cerrar',
   'common.cancel': 'Cancelar',
   'common.desk': 'PC',
+  'scene.label': 'Escenario',
+  'scene.tower': 'Torre',
+  'scene.studio': 'Estudio',
+  'scene.loft': 'Loft',
 } as const;
 
 export type I18nKey = keyof typeof es;
@@ -222,6 +226,10 @@ const en: Record<I18nKey, string> = {
   'common.close': 'Close',
   'common.cancel': 'Cancel',
   'common.desk': 'PC',
+  'scene.label': 'Scene',
+  'scene.tower': 'Tower',
+  'scene.studio': 'Studio',
+  'scene.loft': 'Loft',
 };
 
 export const dictionaries: Record<Locale, Record<I18nKey, string>> = { es, en };

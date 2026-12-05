@@ -1,11 +1,12 @@
 import { z } from 'zod';
-import type { Locale, OfficeConfig, ProviderKeyMap, WorkflowRun } from '@/lib/types';
+import type { Locale, OfficeConfig, ProviderKeyMap, SceneId, WorkflowRun } from '@/lib/types';
 import { createSeededOffices } from '@/lib/templates';
 
 const OFFICES_STORAGE_KEY = 'pixelops:offices:v1';
 const RUNS_STORAGE_KEY = 'pixelops:runs:v1';
 const KEYS_STORAGE_KEY = 'pixelops:keys:v1';
 const LOCALE_STORAGE_KEY = 'pixelops:locale:v1';
+const SCENE_STORAGE_KEY = 'pixelops:scene:v1';
 const MAX_RUNS = 20;
 
 const providerIdSchema = z.enum(['google', 'openai', 'anthropic']);
@@ -402,6 +403,24 @@ export function loadSavedLocale(storage: Storage | null): Locale {
 export function saveLocale(storage: Storage | null, locale: Locale): void {
   try {
     storage?.setItem(LOCALE_STORAGE_KEY, locale);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function loadSavedScene(storage: Storage | null): SceneId {
+  try {
+    const v = storage?.getItem(SCENE_STORAGE_KEY);
+    if (v === 'tower' || v === 'studio' || v === 'loft') return v;
+    return 'tower';
+  } catch {
+    return 'tower';
+  }
+}
+
+export function saveScene(storage: Storage | null, scene: SceneId): void {
+  try {
+    storage?.setItem(SCENE_STORAGE_KEY, scene);
   } catch {
     // Ignore storage errors
   }

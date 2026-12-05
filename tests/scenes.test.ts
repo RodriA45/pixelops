@@ -1,0 +1,75 @@
+import { describe, it, expect } from 'vitest';
+import {
+  SCENE_DEFINITIONS,
+  SCENE_LIST,
+  buildScenePath,
+  hitTestScene,
+  mapClientPointToSceneNorm,
+} from '@/lib/canvas/scenes';
+
+describe('Multi-scene office geometry & routing', () => {
+  it('defines 3 distinct scenes (tower, studio, loft) each with 6 seats and 6 lounge spots', () => {
+    expect(SCENE_LIST).toEqual(['tower', 'studio', 'loft']);
+    for (const id of SCENE_LIST) {
+      const def = SCENE_DEFINITIONS[id];
+      expect(def.seats).toHaveLength(6);
+      expect(def.loungeSpots).toHaveLength(6);
+      for (const s of def.seats) {
+        expect(s.seatPos.x).toBeGreaterThan(0);
+        expect(s.seatPos.x).toBeLessThan(1);
+        expect(s.seatPos.y).toBeGreaterThan(0);
+        expect(s.seatPos.y).toBeLessThan(1);
+      }
+    }
+  });
+
+  it('routes tower agents via staircases across floors 2 -> 1 -> 0', () => {
+    const topSeat = SCENE_DEFINITIONS.tower.seats[0];
+    const groundSeat = SCENE_DEFINITIONS.tower.seats[4];
+    const path = buildScenePath(
+      'tower',
+      { pos: topSeat.seatPos, floor: topSeat.floor },
+      { pos: groundSeat.seatPos, floor: groundSeat.floor }
+    );
+    expect(path.length).toBeGreaterThanOrEqual(4);
+    expect(path[path.length - 1]).toEqual(groundSeat.seatPos);
+  });
+
+  it('routes loft agents horizontally along the level studio floor', () => {
+    const leftSeat = SCENE_DEFINITIONS.loft.seats[0];
+    const rightSeat = SCENE_DEFINITIONS.loft.seats[5];
+    const path = buildScenePath(
+      'loft',
+      { pos: leftSeat.seatPos, floor: 0 },
+      { pos: rightSeat.seatPos, floor: 0 }
+    );
+    expect(path.some((p) => p.y === 0.912)).toBe(true);
+    expect(path[path.length - 1]).toEqual(rightSeat.seatPos);
+  });
+
+  it('hit-tests occupied agents and empty seats cleanly in every scene', () => {
+    for (const id of SCENE_LIST) {
+      const seats = SCENE_DEFINITIONS[id].seats;
+      const agents = [
+        { agentId: 'a0', deskSlot: 0 as const, x: seats[0].seatPos.x, y: seats[0].seatPos.y },
+      ];
+      expect(hitTestScene(seats[0].seatPos.x, seats[0].seatPos.y, id, agents)).toEqual({
+        type: 'agent',
+        agentId: 'a0',
+      });
+      expect(hitTestScene(seats[3].seatPos.x, seats[3].seatPos.y, id, agents)).toEqual({
+        type: 'empty_desk',
+        deskSlot: 3,
+      });
+    }
+  });
+
+  it('maps letterboxed client coordinates accurately to normalized 0..1 space', () => {
+    const rect = { left: 0, top: 0, width: 1000, height: 500 };
+    const center = mapClientPointToSceneNorm(500, 250, rect);
+    expect(center?.x).toBeCloseTo(0.5, 4);
+    expect(center?.y).toBeCloseTo(0.5, 4);
+    // Far left outside letterbox margin -> null
+    expect(mapClientPointToSceneNorm(5, 250, rect)).toBeNull();
+  });
+});
