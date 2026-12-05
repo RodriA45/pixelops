@@ -10,7 +10,10 @@ import {
   type NavWaypoint,
   type SceneFacing,
 } from '@/lib/canvas/scenes';
+import { buildAnimatedSpriteSet, type AnimatedSpriteSet } from '@/lib/canvas/sprite-animator';
 import { AVATAR_IDS } from '@/lib/templates';
+
+type IdleActivity = 'coffee' | 'board' | 'relax' | null;
 
 interface SceneActor {
   config: AgentConfig;
@@ -21,16 +24,16 @@ interface SceneActor {
   targetFloor: number;
   path: NavWaypoint[];
   facing: SceneFacing;
-  /** Smoothly interpolated horizontal facing (-1 left .. +1 right) */
   facingScaleX: number;
-  /** Current normalized walk speed for smooth acceleration & deceleration */
   currentSpeed: number;
-  /** Accumulated stride phase driven by real distance traveled (never moonwalks) */
   walkCycle: number;
-  /** True while traversing a staircase segment */
   onStairs: boolean;
-  /** Smoothly blended seated posture (0 = standing, 1 = fully seated in chair) */
   sitBlend: number;
+  idleActivity: IdleActivity;
+  pendingActivity: IdleActivity;
+  speechText: string | null;
+  speechUntil: number;
+  nextLookAt: number;
   completedFlashUntil: number;
   nextIdleMoveAt: number;
   phaseOffset: number;
@@ -43,6 +46,16 @@ interface RippleEffect {
   color: string;
 }
 
+interface SparkleParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  startedAt: number;
+  color: string;
+  size: number;
+}
+
 export interface SceneEngineCallbacks {
   onHoverChange?: (target: CanvasHitTarget, clientX: number, clientY: number) => void;
   onSelectAgent?: (agentId: string) => void;
@@ -51,7 +64,7 @@ export interface SceneEngineCallbacks {
 
 const WALK_SPEED_NORM_PER_SEC = 0.115;
 const STAIR_SPEED_MULTIPLIER = 0.72;
-const ACCEL_RATE = 0.42; // norm/s^2 smooth start & stop inertia
+const ACCEL_RATE = 0.44;
 
 export class MultiSceneOfficeEngine {
   private canvas: HTMLCanvasElement | null = null;
@@ -59,9 +72,11 @@ export class MultiSceneOfficeEngine {
   private sceneImages = new Map<SceneId, HTMLImageElement>();
   private standSprites = new Map<AvatarId, HTMLImageElement>();
   private seatedSprites = new Map<AvatarId, HTMLImageElement>();
+  private animatedSets = new Map<AvatarId, AnimatedSpriteSet>();
   private sceneId: SceneId = 'tower';
   private actors = new Map<string, SceneActor>();
   private ripples: RippleEffect[] = [];
+  private sparkles: SparkleParticle[] = [];
   private selectedAgentId: string | null = null;
   private hoveredTarget: CanvasHitTarget = null;
   private rafId: number | null = null;
@@ -139,6 +154,7 @@ export class MultiSceneOfficeEngine {
         actor.facing = seat.facing;
         actor.facingScaleX = seat.facing === 'left' ? -1 : 1;
         actor.sitBlend = 1;
+        actor.idleActivity = null;
       } else {
         actor.x = lounge.pos.x;
         actor.y = lounge.pos.y;
@@ -147,7 +163,9 @@ export class MultiSceneOfficeEngine {
         actor.facing = lounge.facing;
         actor.facingScaleX = lounge.facing === 'left' ? -1 : 1;
         actor.sitBlend = 0;
+        actor.idleActivity = lounge.activity ?? 'relax';
       }
+      actor.pendingActivity = actor.idleActivity;
       actor.path = [];
       actor.currentSpeed = 0;
       actor.onStairs = false;
@@ -172,6 +190,7 @@ export class MultiSceneOfficeEngine {
         const home = def.loungeSpots[(idx - 1 + def.loungeSpots.length) % def.loungeSpots.length];
         const useSeatInitially = idx === 0;
         const initFacing = useSeatInitially ? seat.facing : home.facing;
+        const initAct: IdleActivity = useSeatInitially ? null : (home.activity ?? 'relax');
         nextMap.set(agent.id, {
           config: agent,
           status: 'idle',
@@ -186,8 +205,14 @@ export class MultiSceneOfficeEngine {
           walkCycle: idx * 1.4,
           onStairs: false,
           sitBlend: useSeatInitially ? 1 : 0,
+          idleActivity: initAct,
+          pendingActivity: initAct,
+          speechText: null,
+          speechUntil: 0,
+          nextLookAt: this.elapsed + 3 + idx * 2.5,
           completedFlashUntil: 0,
-          nextIdleMoveAt: this.elapsed + 14 + idx * 7,
+          // Start strolling within a few seconds so the office immediately feels alive!
+          nextIdleMoveAt: this.elapsed + 3.5 + idx * 3.5,
           phaseOffset: idx * 1.9,
         });
       }
@@ -203,7 +228,8 @@ export class MultiSceneOfficeEngine {
         for (const actor of this.actors.values()) {
           actor.status = 'idle';
           actor.completedFlashUntil = 0;
-          actor.nextIdleMoveAt = this.elapsed + 18 + actor.phaseOffset * 2;
+          actor.speechText = null;
+          actor.nextIdleMoveAt = this.elapsed + 14 + actor.phaseOffset * 2;
         }
         break;
       }
@@ -212,7 +238,11 @@ export class MultiSceneOfficeEngine {
         const seat = def.seats[event.deskSlot];
         if (actor && seat) {
           actor.status = 'walking_to_desk';
+          actor.idleActivity = null;
+          actor.pendingActivity = null;
           actor.targetFloor = seat.floor;
+          actor.speechText = 'En camino...';
+          actor.speechUntil = this.elapsed + 2.2;
           actor.path = buildSceneNavPath(
             this.sceneId,
             { pos: { x: actor.x, y: actor.y }, floor: actor.floor },
@@ -226,6 +256,8 @@ export class MultiSceneOfficeEngine {
         if (actor) {
           const seat = def.seats[actor.config.deskSlot];
           actor.status = 'working';
+          actor.idleActivity = null;
+          actor.pendingActivity = null;
           if (seat) {
             const dist = Math.hypot(actor.x - seat.seatPos.x, actor.y - seat.seatPos.y);
             if (dist > 0.02) {
@@ -250,20 +282,42 @@ export class MultiSceneOfficeEngine {
       }
       case 'agent_waiting_approval': {
         const actor = this.actors.get(event.agentId);
-        if (actor) actor.status = 'waiting_approval';
+        if (actor) {
+          actor.status = 'waiting_approval';
+          actor.speechText = '¿Revisás esto?';
+          actor.speechUntil = this.elapsed + 4.5;
+        }
         break;
       }
       case 'agent_completed': {
         const actor = this.actors.get(event.agentId);
         if (actor) {
           actor.status = 'completed';
-          actor.completedFlashUntil = this.elapsed + 2.6;
+          actor.completedFlashUntil = this.elapsed + 2.8;
+          actor.speechText = '¡Listo! ✓';
+          actor.speechUntil = this.elapsed + 2.4;
+          const ax = actor.x * SCENE_WIDTH;
+          const ay = actor.y * SCENE_HEIGHT;
           this.ripples.push({
-            x: actor.x * SCENE_WIDTH,
-            y: actor.y * SCENE_HEIGHT,
+            x: ax,
+            y: ay,
             startedAt: this.elapsed,
             color: '#30D158',
           });
+          // Celebration sparkles burst
+          const colors = ['#30D158', '#38BDF8', '#FDE047', '#FFFFFF'];
+          for (let i = 0; i < 8; i++) {
+            const ang = (i / 8) * Math.PI * 2 + 0.3;
+            this.sparkles.push({
+              x: ax + Math.cos(ang) * 10,
+              y: ay - 36 + Math.sin(ang) * 6,
+              vx: Math.cos(ang) * (24 + (i % 3) * 10),
+              vy: -38 - (i % 3) * 14,
+              startedAt: this.elapsed,
+              color: colors[i % colors.length],
+              size: 3 + (i % 2) * 1.5,
+            });
+          }
         }
         break;
       }
@@ -272,7 +326,11 @@ export class MultiSceneOfficeEngine {
         const targetSeat = def.seats[event.toDeskSlot];
         if (fromActor && targetSeat) {
           fromActor.status = 'handoff';
+          fromActor.idleActivity = null;
+          fromActor.speechText = '¡Te paso mi parte!';
+          fromActor.speechUntil = this.elapsed + 2.8;
           const lounge = def.loungeSpots[fromActor.config.deskSlot % def.loungeSpots.length];
+          fromActor.pendingActivity = lounge.activity ?? 'relax';
           const toTarget = buildSceneNavPath(
             this.sceneId,
             { pos: { x: fromActor.x, y: fromActor.y }, floor: fromActor.floor },
@@ -296,7 +354,11 @@ export class MultiSceneOfficeEngine {
       }
       case 'agent_error': {
         const actor = this.actors.get(event.agentId);
-        if (actor) actor.status = 'error';
+        if (actor) {
+          actor.status = 'error';
+          actor.speechText = 'Hubo un error';
+          actor.speechUntil = this.elapsed + 4;
+        }
         break;
       }
       case 'run_completed':
@@ -308,12 +370,14 @@ export class MultiSceneOfficeEngine {
           }
           const lounge = def.loungeSpots[idx % def.loungeSpots.length];
           actor.targetFloor = lounge.floor;
+          actor.idleActivity = null;
+          actor.pendingActivity = lounge.activity ?? 'relax';
           actor.path = buildSceneNavPath(
             this.sceneId,
             { pos: { x: actor.x, y: actor.y }, floor: actor.floor },
             { pos: lounge.pos, floor: lounge.floor }
           );
-          actor.nextIdleMoveAt = this.elapsed + 14 + idx * 5;
+          actor.nextIdleMoveAt = this.elapsed + 12 + idx * 4;
           idx++;
         }
         break;
@@ -332,16 +396,28 @@ export class MultiSceneOfficeEngine {
       }
     }
     for (const avatarId of AVATAR_IDS) {
+      const tryBuildSet = () => {
+        if (this.animatedSets.has(avatarId)) return;
+        const st = this.standSprites.get(avatarId);
+        const se = this.seatedSprites.get(avatarId);
+        if (st?.complete && st.naturalWidth > 0 && se?.complete && se.naturalWidth > 0) {
+          this.animatedSets.set(avatarId, buildAnimatedSpriteSet(st, se));
+        }
+      };
+
       if (!this.standSprites.has(avatarId)) {
         const stand = new Image();
+        stand.onload = tryBuildSet;
         stand.src = `/sprites/${avatarId}-stand.png`;
         this.standSprites.set(avatarId, stand);
       }
       if (!this.seatedSprites.has(avatarId)) {
         const seated = new Image();
+        seated.onload = tryBuildSet;
         seated.src = `/sprites/${avatarId}-seated.png`;
         this.seatedSprites.set(avatarId, seated);
       }
+      tryBuildSet();
     }
   }
 
@@ -384,6 +460,7 @@ export class MultiSceneOfficeEngine {
     this.elapsed += dt;
     const def = SCENE_DEFINITIONS[this.sceneId];
     this.ripples = this.ripples.filter((r) => this.elapsed - r.startedAt < 1.3);
+    this.sparkles = this.sparkles.filter((s) => this.elapsed - s.startedAt < 1.25);
 
     for (const actor of this.actors.values()) {
       if (
@@ -394,8 +471,10 @@ export class MultiSceneOfficeEngine {
         actor.status = 'idle';
         actor.completedFlashUntil = 0;
       }
+      if (actor.speechText && this.elapsed >= actor.speechUntil) {
+        actor.speechText = null;
+      }
 
-      // Smoothly ease seated posture (sit down / stand up)
       const wantsSeated = this.isSeatedAtDesk(actor);
       const sitRate = dt * 4.5;
       if (wantsSeated) {
@@ -404,16 +483,15 @@ export class MultiSceneOfficeEngine {
         actor.sitBlend = Math.max(0, actor.sitBlend - sitRate * 1.4);
       }
 
-      // Wait briefly to stand up cleanly from chair before walking out
       const readyToWalk = actor.path.length > 0 && actor.sitBlend <= 0.35;
 
       if (readyToWalk) {
+        actor.idleActivity = null;
         const next = actor.path[0];
         const dx = next.x - actor.x;
         const dy = next.y - actor.y;
         const dist = Math.hypot(dx, dy);
 
-        // Compute total remaining distance to gently decelerate before stopping
         let totalRemaining = dist;
         for (let i = 0; i < actor.path.length - 1; i++) {
           totalRemaining += Math.hypot(
@@ -426,10 +504,9 @@ export class MultiSceneOfficeEngine {
         actor.onStairs = isStairSegment;
 
         const baseTarget =
-          actor.status === 'idle' ? WALK_SPEED_NORM_PER_SEC * 0.72 : WALK_SPEED_NORM_PER_SEC;
+          actor.status === 'idle' ? WALK_SPEED_NORM_PER_SEC * 0.74 : WALK_SPEED_NORM_PER_SEC;
         const stairAdjusted = isStairSegment ? baseTarget * STAIR_SPEED_MULTIPLIER : baseTarget;
-        // Gentle ease-out in the final 0.045 norm units of the walk
-        const arrivalFactor = Math.min(1, Math.max(0.32, totalRemaining / 0.045));
+        const arrivalFactor = Math.min(1, Math.max(0.35, totalRemaining / 0.045));
         const desiredSpeed = stairAdjusted * arrivalFactor;
 
         if (actor.currentSpeed < desiredSpeed) {
@@ -440,7 +517,6 @@ export class MultiSceneOfficeEngine {
 
         const step = actor.currentSpeed * dt;
 
-        // Hysteresis prevents rapid horizontal mirroring jitter on near-vertical paths
         if (Math.abs(dx) > 0.008) {
           actor.facing = dx > 0 ? 'right' : 'left';
         }
@@ -449,7 +525,7 @@ export class MultiSceneOfficeEngine {
           actor.x = next.x;
           actor.y = next.y;
           actor.floor = next.floor;
-          actor.walkCycle += dist * 58;
+          actor.walkCycle += dist * 68;
           actor.path.shift();
 
           if (actor.path.length === 0) {
@@ -459,21 +535,31 @@ export class MultiSceneOfficeEngine {
             const seat = def.seats[actor.config.deskSlot];
             if (actor.status === 'working' || actor.status === 'walking_to_desk') {
               actor.facing = seat?.facing ?? 'right';
-            } else if (actor.status === 'handoff') {
-              actor.status = 'idle';
-              actor.nextIdleMoveAt = this.elapsed + 14 + actor.phaseOffset * 2;
+              actor.idleActivity = null;
+            } else {
+              if (actor.status === 'handoff') {
+                actor.status = 'idle';
+                actor.nextIdleMoveAt = this.elapsed + 12 + actor.phaseOffset * 2;
+              }
+              actor.idleActivity = actor.pendingActivity ?? 'relax';
             }
           }
         } else {
           actor.x += (dx / dist) * step;
           actor.y += (dy / dist) * step;
-          actor.walkCycle += step * (isStairSegment ? 74 : 58);
+          actor.walkCycle += step * (isStairSegment ? 84 : 68);
         }
       } else if (actor.path.length === 0) {
         actor.currentSpeed = 0;
         actor.onStairs = false;
 
-        // Calm, natural idle strolls between verified open lounge spots
+        // Subtle curious look-around while standing idle
+        if (actor.status === 'idle' && !wantsSeated && this.elapsed >= actor.nextLookAt) {
+          actor.facing = actor.facing === 'left' ? 'right' : 'left';
+          actor.nextLookAt = this.elapsed + 4.5 + ((actor.phaseOffset * 2.3) % 4);
+        }
+
+        // Lively autonomous strolls between verified corridor lounge spots (coffee, whiteboard, mezzanine...)
         if (
           actor.status === 'idle' &&
           !wantsSeated &&
@@ -492,17 +578,17 @@ export class MultiSceneOfficeEngine {
             const pick =
               freeSpots[Math.floor((this.elapsed * 7 + actor.phaseOffset) % freeSpots.length)];
             actor.targetFloor = pick.floor;
+            actor.pendingActivity = pick.activity ?? 'relax';
             actor.path = buildSceneNavPath(
               this.sceneId,
               { pos: { x: actor.x, y: actor.y }, floor: actor.floor },
               { pos: pick.pos, floor: pick.floor }
             );
           }
-          actor.nextIdleMoveAt = this.elapsed + 16 + ((actor.phaseOffset * 3.7) % 10);
+          actor.nextIdleMoveAt = this.elapsed + 11 + ((actor.phaseOffset * 3.1) % 8);
         }
       }
 
-      // Smoothly glide horizontal facing scale between -1 and +1 (no abrupt snap)
       const targetScaleX = actor.facing === 'left' ? -1 : 1;
       const turnLerp = Math.min(1, dt * 14);
       actor.facingScaleX += (targetScaleX - actor.facingScaleX) * turnLerp;
@@ -517,7 +603,6 @@ export class MultiSceneOfficeEngine {
     if (!ctx) return;
     const def = SCENE_DEFINITIONS[this.sceneId];
 
-    // Transparent canvas so the illustrated floating diorama blends seamlessly in Dark & Light modes
     ctx.clearRect(0, 0, SCENE_WIDTH, SCENE_HEIGHT);
 
     // 1. Illustrated transparent PNG office diorama
@@ -533,7 +618,7 @@ export class MultiSceneOfficeEngine {
       occupiedBySlot.set(actor.config.deskSlot, actor);
     }
 
-    // 2. Productive live monitor glow + work motes + interactive empty-desk `+` pins
+    // 2. Productive live monitor glow + work motes + empty-desk `+` pins
     for (const seat of def.seats) {
       const occupant = occupiedBySlot.get(seat.slot);
       const isWorkingAtDesk =
@@ -600,7 +685,7 @@ export class MultiSceneOfficeEngine {
       ctx.restore();
     }
 
-    // 4. Depth-sorted real 32-bit illustrated character sprites with grounded physics
+    // 4. Depth-sorted animated 32-bit character sprites
     const sorted = Array.from(this.actors.values()).sort((a, b) => a.y - b.y);
     for (const actor of sorted) {
       const showSeated = actor.sitBlend >= 0.5;
@@ -611,40 +696,53 @@ export class MultiSceneOfficeEngine {
       const isHovered =
         this.hoveredTarget?.type === 'agent' && this.hoveredTarget.agentId === actor.config.id;
 
-      const sprite = showSeated
+      const animSet = this.animatedSets.get(actor.config.avatarId);
+      const fallbackSprite = showSeated
         ? this.seatedSprites.get(actor.config.avatarId)
         : this.standSprites.get(actor.config.avatarId);
 
-      const targetH = showSeated ? def.seatedHeightPx : def.standHeightPx;
+      // Select the exact live animation frame!
+      let frameSource: CanvasImageSource | undefined = fallbackSprite;
+      let padHeightRatio = 1;
+      if (animSet) {
+        if (showSeated) {
+          padHeightRatio = 1.08;
+          if (actor.status === 'working') {
+            const typeIdx = Math.floor(this.elapsed * 7.2 + actor.phaseOffset) % animSet.typingFrames.length;
+            frameSource = animSet.typingFrames[typeIdx];
+          } else {
+            frameSource = animSet.seatedIdle;
+          }
+        } else if (isMoving) {
+          padHeightRatio = 1.06;
+          const walkIdx = Math.floor(actor.walkCycle * 1.15) % animSet.walkFrames.length;
+          frameSource = animSet.walkFrames[walkIdx];
+        } else {
+          padHeightRatio = 1.06;
+          frameSource = animSet.standIdle;
+        }
+      }
 
-      // Grounded stride physics — feet stay planted close to floor shadow (zero cartoon floating!)
+      const targetH = showSeated ? def.seatedHeightPx : def.standHeightPx;
       const strideSin = Math.sin(actor.walkCycle);
       const strideLift = isMoving
-        ? Math.abs(strideSin) * (actor.onStairs ? -2.4 : -1.4)
+        ? Math.abs(strideSin) * (actor.onStairs ? -2.4 : -1.2)
         : 0;
-      const strideScaleY = isMoving ? 1 - Math.abs(strideSin) * 0.018 : 1;
-      const strideScaleX = isMoving ? 1 + Math.abs(strideSin) * 0.014 : 1;
-      // Gentle forward lean into movement instead of side-to-side rocking
       const forwardLean = isMoving
-        ? (actor.facing === 'right' ? 0.018 : -0.018) * Math.min(1, actor.currentSpeed / WALK_SPEED_NORM_PER_SEC)
+        ? (actor.facing === 'right' ? 0.015 : -0.015) * Math.min(1, actor.currentSpeed / WALK_SPEED_NORM_PER_SEC)
         : 0;
 
-      // Smooth sit-down crouch settle
       const sitSettleY = showSeated
         ? def.seatOffsetY - (1 - actor.sitBlend) * 4
         : actor.sitBlend * 3;
 
-      const breatheScaleY = !isMoving ? 1 + Math.sin(this.elapsed * 2.1 + actor.phaseOffset) * 0.01 : 1;
-      const typingMicroY =
-        actor.status === 'working' && showSeated
-          ? Math.sin(this.elapsed * 14 + actor.phaseOffset) * 0.7
-          : 0;
+      const breatheScaleY = !isMoving ? 1 + Math.sin(this.elapsed * 2.1 + actor.phaseOffset) * 0.011 : 1;
       const celebrateBob =
         actor.status === 'completed' ? Math.abs(Math.sin(this.elapsed * 8.5)) * -4.5 : 0;
 
       ctx.save();
       // Grounded contact shadow pinned directly beneath feet/chair casters
-      const shadowScale = isMoving ? 0.94 + Math.abs(strideSin) * 0.08 : 1;
+      const shadowScale = isMoving ? 0.94 + Math.abs(strideSin) * 0.09 : 1;
       ctx.fillStyle = showSeated ? 'rgba(10, 14, 24, 0.22)' : 'rgba(10, 14, 24, 0.36)';
       ctx.beginPath();
       ctx.ellipse(
@@ -658,7 +756,6 @@ export class MultiSceneOfficeEngine {
       );
       ctx.fill();
 
-      // Subtle Apple blue selection ring on floor
       if (isSelected || isHovered) {
         ctx.strokeStyle = isSelected ? '#0A84FF' : 'rgba(255,255,255,0.68)';
         ctx.lineWidth = 2;
@@ -667,34 +764,89 @@ export class MultiSceneOfficeEngine {
         ctx.stroke();
       }
 
-      if (sprite && sprite.complete && sprite.naturalWidth > 0) {
-        const aspect = sprite.naturalWidth / sprite.naturalHeight;
-        const drawH = targetH;
-        const drawW = drawH * aspect;
+      if (frameSource) {
+        const fw =
+          frameSource instanceof HTMLCanvasElement
+            ? frameSource.width
+            : (frameSource as HTMLImageElement).naturalWidth;
+        const fh =
+          frameSource instanceof HTMLCanvasElement
+            ? frameSource.height
+            : (frameSource as HTMLImageElement).naturalHeight;
 
-        ctx.translate(px, py + sitSettleY + strideLift + typingMicroY + celebrateBob);
-        ctx.rotate(forwardLean);
-        ctx.scale(actor.facingScaleX * strideScaleX, breatheScaleY * strideScaleY);
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(sprite, -drawW / 2, -drawH, drawW, drawH);
+        if (fw > 0 && fh > 0) {
+          const aspect = fw / fh;
+          const drawH = targetH * padHeightRatio;
+          const drawW = drawH * aspect;
 
-        if (actor.status === 'handoff') {
-          const unflip = actor.facingScaleX >= 0 ? 1 : -1;
-          ctx.scale(unflip / Math.max(0.18, Math.abs(actor.facingScaleX)), 1);
-          ctx.fillStyle = '#FEF3C7';
-          ctx.strokeStyle = '#D97706';
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.roundRect(drawW * 0.22, -drawH * 0.62, 15, 12, 3);
-          ctx.fill();
-          ctx.stroke();
+          ctx.translate(px, py + sitSettleY + strideLift + celebrateBob);
+          ctx.rotate(forwardLean);
+          ctx.scale(actor.facingScaleX, breatheScaleY);
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(frameSource, -drawW / 2, -drawH, drawW, drawH);
+
+          // Deliverable folder carried during handoff
+          if (actor.status === 'handoff') {
+            const unflip = actor.facingScaleX >= 0 ? 1 : -1;
+            ctx.scale(unflip / Math.max(0.18, Math.abs(actor.facingScaleX)), 1);
+            ctx.fillStyle = '#FEF3C7';
+            ctx.strokeStyle = '#D97706';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.roundRect(10, -targetH * 0.56, 15, 12, 3);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#F59E0B';
+            ctx.fillRect(10, -targetH * 0.56, 7, 3);
+          }
+
+          // Steaming coffee cup prop when taking a coffee break!
+          if (!isMoving && !showSeated && actor.status === 'idle' && actor.idleActivity === 'coffee') {
+            const unflip = actor.facingScaleX >= 0 ? 1 : -1;
+            ctx.scale(unflip / Math.max(0.18, Math.abs(actor.facingScaleX)), 1);
+            const cupX = actor.facing === 'left' ? -16 : 9;
+            const cupY = -targetH * 0.52;
+            ctx.fillStyle = '#F8FAFC';
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.roundRect(cupX, cupY, 8, 9, 2);
+            ctx.fill();
+            ctx.stroke();
+            // Animated rising steam wisps
+            for (let s = 0; s < 2; s++) {
+              const cyc = (this.elapsed * 0.9 + s * 0.5 + actor.phaseOffset) % 1;
+              ctx.strokeStyle = `rgba(226, 232, 240, ${Math.sin(cyc * Math.PI) * 0.8})`;
+              ctx.lineWidth = 1.2;
+              ctx.beginPath();
+              ctx.moveTo(cupX + 2.5 + s * 3, cupY - 2 - cyc * 11);
+              ctx.lineTo(cupX + 3.5 + s * 3 + Math.sin(cyc * 6) * 1.5, cupY - 5 - cyc * 11);
+              ctx.stroke();
+            }
+          }
         }
       }
       ctx.restore();
     }
 
-    // 5. Crisp floating nameplates on top so labels are always legible
+    // 5. Celebration sparkles
+    for (const sp of this.sparkles) {
+      const age = this.elapsed - sp.startedAt;
+      if (age < 0) continue;
+      const t = age / 1.25;
+      const sx = sp.x + sp.vx * age;
+      const sy = sp.y + sp.vy * age + 28 * age * age;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - t);
+      ctx.fillStyle = sp.color;
+      ctx.beginPath();
+      ctx.arc(sx, sy, sp.size * (1 - t * 0.4), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 6. Floating nameplates + lively activity & speech bubbles on top
     for (const actor of sorted) {
       const showSeated = actor.sitBlend >= 0.5;
       const isMoving = actor.currentSpeed > 0.005;
@@ -705,22 +857,63 @@ export class MultiSceneOfficeEngine {
         this.hoveredTarget?.type === 'agent' && this.hoveredTarget.agentId === actor.config.id;
       const targetH = showSeated ? def.seatedHeightPx : def.standHeightPx;
       const strideLift = isMoving
-        ? Math.abs(Math.sin(actor.walkCycle)) * (actor.onStairs ? -2.4 : -1.4)
+        ? Math.abs(Math.sin(actor.walkCycle)) * (actor.onStairs ? -2.4 : -1.2)
         : 0;
       const celebrateBob =
         actor.status === 'completed' ? Math.abs(Math.sin(this.elapsed * 8.5)) * -4.5 : 0;
       const sitSettleY = showSeated ? def.seatOffsetY : 0;
+      const plateY = Math.round(py + sitSettleY - targetH - 22 + strideLift + celebrateBob);
 
       drawMockupNameplate(
         ctx,
         px,
-        Math.round(py + sitSettleY - targetH - 22 + strideLift + celebrateBob),
+        plateY,
         actor.config.name,
         actor.status,
         isSelected,
         isHovered,
         this.elapsed
       );
+
+      // Contextual live bubble above nameplate (speech, coding pulse, coffee/idea/chat)
+      let bubble: { text: string; accent: string } | null = null;
+      if (actor.speechText) {
+        bubble = {
+          text: actor.speechText,
+          accent:
+            actor.status === 'waiting_approval'
+              ? '#FF9F0A'
+              : actor.status === 'completed'
+                ? '#30D158'
+                : '#38BDF8',
+        };
+      } else if (actor.status === 'working' && showSeated) {
+        const icons = ['</> trabajando', '⚡ analizando', '··· generando'];
+        const pick = icons[Math.floor((this.elapsed * 0.65 + actor.phaseOffset) % icons.length)];
+        bubble = { text: pick, accent: '#0A84FF' };
+      } else if (!isMoving && !showSeated && actor.status === 'idle') {
+        const wave = Math.sin(this.elapsed * 0.55 + actor.phaseOffset);
+        if (actor.idleActivity === 'board' && wave > 0.35) {
+          bubble = { text: '💡 planificando', accent: '#FBBF24' };
+        } else if (actor.idleActivity === 'coffee' && wave > 0.45) {
+          bubble = { text: '☕ pausa café', accent: '#D97706' };
+        } else if (wave > 0.65) {
+          // Check if a teammate is nearby to show subtle chat bubble
+          const nearTeammate = sorted.some(
+            (other) =>
+              other.config.id !== actor.config.id &&
+              other.floor === actor.floor &&
+              Math.hypot(other.x - actor.x, other.y - actor.y) < 0.17
+          );
+          if (nearTeammate) {
+            bubble = { text: '💬 charlando...', accent: '#94A3B8' };
+          }
+        }
+      }
+
+      if (bubble) {
+        drawActivityBubble(ctx, px, plateY - 24, bubble.text, bubble.accent);
+      }
     }
   }
 
@@ -764,6 +957,35 @@ export class MultiSceneOfficeEngine {
       this.callbacks.onSelectEmptyDesk?.(target.deskSlot);
     }
   }
+}
+
+function drawActivityBubble(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  y: number,
+  text: string,
+  accent: string
+): void {
+  ctx.save();
+  ctx.font = '500 10.5px -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif';
+  const tw = Math.ceil(ctx.measureText(text).width);
+  const w = tw + 16;
+  const h = 20;
+  const x = Math.round(cx - w / 2);
+
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 999);
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+  ctx.fill();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = accent;
+  ctx.stroke();
+
+  ctx.fillStyle = '#F8FAFC';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, cx, y + h / 2 + 0.5);
+  ctx.restore();
 }
 
 function drawEmptySeatPin(
