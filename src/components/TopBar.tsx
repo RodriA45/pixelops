@@ -5,6 +5,7 @@ import {
   CopyPlus,
   Download,
   History,
+  KeyRound,
   Moon,
   MoreHorizontal,
   Plus,
@@ -59,18 +60,34 @@ export function TopBar({
   onOpenHistory,
 }: TopBarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [mobileSettingsOpen, setMobileSettingsOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
+  const mobileSettingsRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!menuOpen) return;
+    if (!menuOpen && !mobileSettingsOpen) return;
     const onPointerDown = (e: PointerEvent) => {
-      if (menuContainerRef.current && !menuContainerRef.current.contains(e.target as Node)) {
+      if (
+        menuOpen &&
+        menuContainerRef.current &&
+        !menuContainerRef.current.contains(e.target as Node)
+      ) {
         setMenuOpen(false);
+      }
+      if (
+        mobileSettingsOpen &&
+        mobileSettingsRef.current &&
+        !mobileSettingsRef.current.contains(e.target as Node)
+      ) {
+        setMobileSettingsOpen(false);
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMenuOpen(false);
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+        setMobileSettingsOpen(false);
+      }
     };
     document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
@@ -78,7 +95,7 @@ export function TopBar({
       document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [menuOpen]);
+  }, [menuOpen, mobileSettingsOpen]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -87,7 +104,83 @@ export function TopBar({
       e.target.value = '';
     }
     setMenuOpen(false);
+    setMobileSettingsOpen(false);
   };
+
+  const renderOfficeActions = (closeMenus: () => void) => (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          closeMenus();
+          onCreateOffice();
+        }}
+        className="flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-left font-medium hover:bg-[var(--surface-hover)]"
+      >
+        <Plus className="h-4 w-4" style={{ color: 'var(--accent)' }} />
+        <span>{t(locale, 'topbar.newOffice')}</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          closeMenus();
+          onDuplicateOffice();
+        }}
+        className="flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-left font-medium hover:bg-[var(--surface-hover)]"
+      >
+        <CopyPlus className="h-4 w-4" style={{ color: 'var(--accent)' }} />
+        <span>{t(locale, 'topbar.duplicateOffice')}</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          closeMenus();
+          onExportJson();
+        }}
+        className="flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-left font-medium hover:bg-[var(--surface-hover)]"
+      >
+        <Download className="h-4 w-4" style={{ color: 'var(--ios-green)' }} />
+        <span>{t(locale, 'topbar.exportJson')}</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => fileInputRef.current?.click()}
+        className="flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-left font-medium hover:bg-[var(--surface-hover)]"
+      >
+        <Upload className="h-4 w-4 text-indigo-400" />
+        <span>{t(locale, 'topbar.importJson')}</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          closeMenus();
+          onResetTemplates();
+        }}
+        className="flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-left font-medium hover:bg-[var(--surface-hover)]"
+        style={{ color: 'var(--muted)' }}
+      >
+        <RotateCcw className="h-4 w-4" />
+        <span>{t(locale, 'topbar.resetTemplates')}</span>
+      </button>
+      {offices.length > 1 && (
+        <>
+          <div className="my-1.5 h-px" style={{ backgroundColor: 'var(--border)' }} />
+          <button
+            type="button"
+            onClick={() => {
+              closeMenus();
+              onDeleteOffice();
+            }}
+            className="flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-left font-medium hover:bg-red-500/10"
+            style={{ color: 'var(--danger-text)' }}
+          >
+            <Trash2 className="h-4 w-4" />
+            <span>{t(locale, 'topbar.deleteOffice')}</span>
+          </button>
+        </>
+      )}
+    </>
+  );
 
   return (
     <header
@@ -97,10 +190,10 @@ export function TopBar({
         borderColor: 'var(--border)',
       }}
     >
-      <div className="mx-auto flex w-full max-w-[1520px] flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 sm:px-6">
-        {/* Left: Squircle Brand Icon + Office Picker + Actions Menu */}
-        <div className="flex w-full min-w-0 items-center gap-2.5 sm:w-auto">
-          <div className="flex shrink-0 items-center gap-2.5">
+      <div className="mx-auto flex w-full max-w-[1520px] items-center justify-between gap-2 px-3.5 py-2.5 sm:px-6">
+        {/* Left: Squircle Brand Icon + Office Picker + Desktop Menu */}
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5 lg:flex-initial">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
             <span
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] font-mono text-[11px] font-bold tracking-tight"
               style={{
@@ -120,7 +213,7 @@ export function TopBar({
             aria-label={t(locale, 'topbar.office')}
             value={activeOfficeId}
             onChange={(e) => onSelectOffice(e.target.value)}
-            className="app-input min-w-0 flex-1 truncate rounded-[10px] px-3 py-1.5 text-xs font-medium sm:w-[215px] sm:flex-initial"
+            className="app-input min-w-0 flex-1 truncate rounded-[10px] px-2.5 py-1.5 text-xs font-medium sm:px-3 lg:w-[215px] lg:flex-initial"
           >
             {offices.map((o) => (
               <option key={o.id} value={o.id}>
@@ -129,8 +222,8 @@ export function TopBar({
             ))}
           </select>
 
-          {/* Office Options Popover */}
-          <div ref={menuContainerRef} className="relative shrink-0">
+          {/* Desktop Office Actions Popover */}
+          <div ref={menuContainerRef} className="relative hidden shrink-0 lg:block">
             <button
               type="button"
               onClick={() => setMenuOpen((v) => !v)}
@@ -142,90 +235,14 @@ export function TopBar({
 
             {menuOpen && (
               <div className="app-card absolute left-0 z-40 mt-2 w-56 overflow-hidden rounded-[14px] p-1.5 text-[13px]">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onCreateOffice();
-                  }}
-                  className="flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-left font-medium transition hover:bg-[var(--surface-hover)]"
-                >
-                  <Plus className="h-4 w-4" style={{ color: 'var(--accent)' }} />
-                  <span>{t(locale, 'topbar.newOffice')}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onDuplicateOffice();
-                  }}
-                  className="flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-left font-medium transition hover:bg-[var(--surface-hover)]"
-                >
-                  <CopyPlus className="h-4 w-4" style={{ color: 'var(--accent)' }} />
-                  <span>{t(locale, 'topbar.duplicateOffice')}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onExportJson();
-                  }}
-                  className="flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-left font-medium transition hover:bg-[var(--surface-hover)]"
-                >
-                  <Download className="h-4 w-4" style={{ color: 'var(--ios-green)' }} />
-                  <span>{t(locale, 'topbar.exportJson')}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-left font-medium transition hover:bg-[var(--surface-hover)]"
-                >
-                  <Upload className="h-4 w-4 text-indigo-400" />
-                  <span>{t(locale, 'topbar.importJson')}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onResetTemplates();
-                  }}
-                  className="flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-left font-medium transition hover:bg-[var(--surface-hover)]"
-                  style={{ color: 'var(--muted)' }}
-                >
-                  <RotateCcw className="h-4 w-4" />
-                  <span>{t(locale, 'topbar.resetTemplates')}</span>
-                </button>
-                {offices.length > 1 && (
-                  <>
-                    <div className="my-1.5 h-px" style={{ backgroundColor: 'var(--border)' }} />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        onDeleteOffice();
-                      }}
-                      className="flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-left font-medium transition hover:bg-red-500/10"
-                      style={{ color: 'var(--danger-text)' }}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                      <span>{t(locale, 'topbar.deleteOffice')}</span>
-                    </button>
-                  </>
-                )}
+                {renderOfficeActions(() => setMenuOpen(false))}
               </div>
             )}
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="application/json,.json"
-              onChange={handleFileChange}
-              className="hidden"
-            />
           </div>
         </div>
 
-        {/* Right: Mode, History, Theme Toggle, Language, API Keys Gear */}
-        <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end">
+        {/* Desktop Right Controls (lg+) */}
+        <div className="hidden items-center gap-2 lg:flex">
           {/* Demo | Real Segmented Control */}
           <div
             className="ios-segment-track inline-flex text-xs"
@@ -260,7 +277,7 @@ export function TopBar({
             className="app-btn-secondary inline-flex h-8 items-center gap-1.5 rounded-[10px] px-3 text-xs font-medium"
           >
             <History className="h-3.5 w-3.5" style={{ color: 'var(--muted)' }} />
-            <span className="hidden sm:inline">{t(locale, 'topbar.history')}</span>
+            <span>{t(locale, 'topbar.history')}</span>
           </button>
 
           {/* Independent Light / Dark Theme Switcher */}
@@ -328,6 +345,145 @@ export function TopBar({
             />
           </button>
         </div>
+
+        {/* Mobile Right Compact Controls (< lg): History + Settings Popover */}
+        <div className="flex shrink-0 items-center gap-1.5 lg:hidden">
+          <button
+            type="button"
+            onClick={onOpenHistory}
+            aria-label={t(locale, 'topbar.history')}
+            className="app-btn-secondary inline-flex h-8 w-8 items-center justify-center rounded-[10px]"
+          >
+            <History className="h-4 w-4" style={{ color: 'var(--text-2)' }} />
+          </button>
+
+          <div ref={mobileSettingsRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setMobileSettingsOpen((v) => !v)}
+              aria-label={t(locale, 'topbar.menu')}
+              className="app-btn-secondary relative inline-flex h-8 w-8 items-center justify-center rounded-[10px]"
+            >
+              <Settings className="h-4 w-4" style={{ color: 'var(--text-2)' }} />
+              <span
+                className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full"
+                style={{
+                  backgroundColor: hasAnyKeyOrEnv ? 'var(--ios-green)' : 'var(--border-strong)',
+                }}
+              />
+            </button>
+
+            {mobileSettingsOpen && (
+              <div className="app-card absolute right-0 z-40 mt-2 w-64 space-y-2.5 overflow-hidden rounded-[16px] p-3 text-xs">
+                {/* Mode Toggle */}
+                <div className="ios-segment-track grid grid-cols-2 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => onModeChange('demo')}
+                    className={`py-1.5 font-medium ${
+                      mode === 'demo' ? 'ios-segment-active font-semibold' : ''
+                    }`}
+                    style={mode === 'demo' ? undefined : { color: 'var(--muted)' }}
+                  >
+                    {t(locale, 'mode.demo')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onModeChange('real')}
+                    className={`py-1.5 font-medium ${
+                      mode === 'real' ? 'ios-segment-active font-semibold' : ''
+                    }`}
+                    style={mode === 'real' ? undefined : { color: 'var(--muted)' }}
+                  >
+                    {t(locale, 'mode.real')}
+                  </button>
+                </div>
+
+                {/* Theme & Locale Row */}
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="ios-segment-track grid grid-cols-2">
+                    <button
+                      type="button"
+                      onClick={() => onThemeChange('light')}
+                      aria-label={t(locale, 'theme.light')}
+                      className={`inline-flex items-center justify-center py-1.5 ${
+                        theme === 'light' ? 'ios-segment-active' : ''
+                      }`}
+                      style={theme === 'light' ? undefined : { color: 'var(--muted)' }}
+                    >
+                      <Sun className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onThemeChange('dark')}
+                      aria-label={t(locale, 'theme.dark')}
+                      className={`inline-flex items-center justify-center py-1.5 ${
+                        theme === 'dark' ? 'ios-segment-active' : ''
+                      }`}
+                      style={theme === 'dark' ? undefined : { color: 'var(--muted)' }}
+                    >
+                      <Moon className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="ios-segment-track grid grid-cols-2 font-semibold">
+                    <button
+                      type="button"
+                      onClick={() => onLocaleChange('es')}
+                      className={`py-1.5 ${locale === 'es' ? 'ios-segment-active' : ''}`}
+                      style={locale === 'es' ? undefined : { color: 'var(--muted)' }}
+                    >
+                      ES
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onLocaleChange('en')}
+                      className={`py-1.5 ${locale === 'en' ? 'ios-segment-active' : ''}`}
+                      style={locale === 'en' ? undefined : { color: 'var(--muted)' }}
+                    >
+                      EN
+                    </button>
+                  </div>
+                </div>
+
+                {/* API Keys Shortcut */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileSettingsOpen(false);
+                    onOpenApiKeys();
+                  }}
+                  className="app-btn-secondary flex w-full items-center justify-between rounded-[10px] px-3 py-2 font-medium"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <KeyRound className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
+                    <span>{t(locale, 'topbar.apiKeys')}</span>
+                  </span>
+                  <span
+                    className="h-2 w-2 rounded-full"
+                    style={{
+                      backgroundColor: hasAnyKeyOrEnv ? 'var(--ios-green)' : 'var(--border-strong)',
+                    }}
+                  />
+                </button>
+
+                <div className="h-px" style={{ backgroundColor: 'var(--border)' }} />
+
+                <div className="space-y-0.5 text-[13px]">
+                  {renderOfficeActions(() => setMobileSettingsOpen(false))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="application/json,.json"
+          onChange={handleFileChange}
+          className="hidden"
+        />
       </div>
     </header>
   );

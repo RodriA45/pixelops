@@ -196,10 +196,10 @@ export function InspectorPanel({
   );
 
   return (
-    <div className="app-card flex h-full min-h-[460px] min-w-0 flex-col overflow-hidden rounded-[18px]">
-      {/* Clean Underline Tab Bar (Matches Mockup) */}
+    <div className="app-card flex h-full min-h-[420px] min-w-0 flex-col overflow-hidden rounded-[18px]">
+      {/* Desktop Underline Tab Bar (Hidden on mobile where bottom nav handles tabs) */}
       <div
-        className="grid grid-cols-3 border-b text-[13px]"
+        className="hidden grid-cols-3 border-b text-[13px] lg:grid"
         style={{ borderColor: 'var(--border)' }}
       >
         {(
@@ -234,7 +234,7 @@ export function InspectorPanel({
       </div>
 
       {/* Content */}
-      <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+      <div className="flex-1 overflow-y-auto p-3.5 sm:p-5">
         {activeTab === 'live' && (
           <div className="flex h-full flex-col gap-3.5">
             {selectedAgent ? (
@@ -628,8 +628,8 @@ export function InspectorPanel({
             )}
 
             {/* Agent Name & Role */}
-            <div className="grid grid-cols-2 gap-3">
-              <label className="space-y-1.5">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+              <label className="min-w-0 space-y-1.5">
                 <span className="block font-medium" style={{ color: 'var(--text-2)' }}>
                   {t(locale, 'config.agentName')}
                 </span>
@@ -639,10 +639,10 @@ export function InspectorPanel({
                   value={draft.name}
                   onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                   required
-                  className="app-input w-full rounded-[10px] px-3 py-2 text-[13px]"
+                  className="app-input w-full min-w-0 rounded-[10px] px-2.5 py-2 text-[13px] sm:px-3"
                 />
               </label>
-              <label className="space-y-1.5">
+              <label className="min-w-0 space-y-1.5">
                 <span className="block font-medium" style={{ color: 'var(--text-2)' }}>
                   {t(locale, 'config.agentRole')}
                 </span>
@@ -652,7 +652,7 @@ export function InspectorPanel({
                   value={draft.role}
                   onChange={(e) => setDraft({ ...draft, role: e.target.value })}
                   required
-                  className="app-input w-full rounded-[10px] px-3 py-2 text-[13px]"
+                  className="app-input w-full min-w-0 rounded-[10px] px-2.5 py-2 text-[13px] sm:px-3"
                 />
               </label>
             </div>
@@ -662,7 +662,7 @@ export function InspectorPanel({
               <span className="block font-medium" style={{ color: 'var(--text-2)' }}>
                 {t(locale, 'config.avatar')}
               </span>
-              <div className="grid grid-cols-6 gap-2.5">
+              <div className="grid grid-cols-6 gap-1.5 sm:gap-2.5">
                 {AVATAR_IDS.map((id: AvatarId) => {
                   const active = draft.avatarId === id;
                   return (
@@ -692,8 +692,8 @@ export function InspectorPanel({
             </div>
 
             {/* Per-Agent Provider & Custom Model */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <label className="space-y-1.5">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+              <label className="min-w-0 space-y-1.5">
                 <span className="block font-medium" style={{ color: 'var(--text-2)' }}>
                   {t(locale, 'config.provider')}
                 </span>
@@ -707,7 +707,7 @@ export function InspectorPanel({
                       model: val ? PROVIDER_CATALOG[val].defaultModel : undefined,
                     });
                   }}
-                  className="app-input w-full rounded-[10px] px-3 py-2 text-[13px]"
+                  className="app-input w-full min-w-0 truncate rounded-[10px] px-2.5 py-2 text-[13px] sm:px-3"
                 >
                   <option value="">{t(locale, 'config.inheritOffice')}</option>
                   {PROVIDER_LIST.map((p) => (
@@ -718,7 +718,7 @@ export function InspectorPanel({
                 </select>
               </label>
 
-              <label className="space-y-1.5">
+              <label className="min-w-0 space-y-1.5">
                 <span className="block font-medium" style={{ color: 'var(--text-2)' }}>
                   {t(locale, 'config.model')}
                 </span>
@@ -729,7 +729,7 @@ export function InspectorPanel({
                     setDraft({ ...draft, model: e.target.value.trim() || undefined })
                   }
                   placeholder={t(locale, 'config.customModelShort')}
-                  className="app-input w-full rounded-[10px] px-3 py-2 font-mono text-xs"
+                  className="app-input w-full min-w-0 rounded-[10px] px-2.5 py-2 font-mono text-xs sm:px-3"
                 />
               </label>
             </div>

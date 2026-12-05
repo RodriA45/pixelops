@@ -17,7 +17,9 @@ const es = {
   'topbar.apiKeys': 'API Keys',
   'topbar.history': 'Historial',
   'topbar.hireAgent': 'Contratar agente',
+  'topbar.hireShort': 'Agente',
   'topbar.menu': 'Opciones',
+  'nav.office': 'Oficina',
 
   'canvas.emptyDesk': 'Puesto libre — clic para contratar',
   'canvas.clickToInspect': 'Clic para inspeccionar',
@@ -139,7 +141,9 @@ const en: Record<I18nKey, string> = {
   'topbar.apiKeys': 'API Keys',
   'topbar.history': 'History',
   'topbar.hireAgent': 'Hire agent',
+  'topbar.hireShort': 'Agent',
   'topbar.menu': 'Menu',
+  'nav.office': 'Office',
 
   'canvas.emptyDesk': 'Open desk — click to hire',
   'canvas.clickToInspect': 'Click to inspect',

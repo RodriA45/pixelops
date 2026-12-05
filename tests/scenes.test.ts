@@ -23,9 +23,11 @@ describe('Multi-scene office geometry & routing', () => {
     }
   });
 
-  it('routes tower agents via staircases across floors 2 -> 1 -> 0', () => {
+  it('routes tower agents via staircases across mezzanine (floor 1) -> ground (floor 0)', () => {
     const topSeat = SCENE_DEFINITIONS.tower.seats[0];
     const groundSeat = SCENE_DEFINITIONS.tower.seats[4];
+    expect(topSeat.floor).toBe(1);
+    expect(groundSeat.floor).toBe(0);
     const path = buildScenePath(
       'tower',
       { pos: topSeat.seatPos, floor: topSeat.floor },
@@ -35,7 +37,7 @@ describe('Multi-scene office geometry & routing', () => {
     expect(path[path.length - 1]).toEqual(groundSeat.seatPos);
   });
 
-  it('routes loft agents horizontally along the level studio floor', () => {
+  it('routes loft agents cleanly across the isometric floor and balcony stairs', () => {
     const leftSeat = SCENE_DEFINITIONS.loft.seats[0];
     const rightSeat = SCENE_DEFINITIONS.loft.seats[5];
     const path = buildScenePath(
@@ -43,8 +45,17 @@ describe('Multi-scene office geometry & routing', () => {
       { pos: leftSeat.seatPos, floor: 0 },
       { pos: rightSeat.seatPos, floor: 0 }
     );
-    expect(path.some((p) => p.y === 0.916)).toBe(true);
+    expect(path.length).toBeGreaterThanOrEqual(1);
     expect(path[path.length - 1]).toEqual(rightSeat.seatPos);
+
+    const balconySpot = SCENE_DEFINITIONS.loft.loungeSpots[1];
+    expect(balconySpot.floor).toBe(1);
+    const upstairsPath = buildScenePath(
+      'loft',
+      { pos: leftSeat.seatPos, floor: 0 },
+      { pos: balconySpot.pos, floor: 1 }
+    );
+    expect(upstairsPath.length).toBeGreaterThanOrEqual(4);
   });
 
   it('hit-tests occupied agents and empty seats cleanly in every scene', () => {

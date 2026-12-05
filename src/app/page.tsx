@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, CheckCircle2, KeyRound, X } from 'lucide-react';
+import { AlertCircle, Building2, CheckCircle2, FileText, KeyRound, Radio, Settings, X } from 'lucide-react';
 import type {
   AgentConfig,
   DeskSlot,
@@ -36,6 +36,7 @@ import { DemoAgentRunner } from '@/lib/runner';
 import { ApiAgentRunner } from '@/lib/api-runner';
 import { TopBar } from '@/components/TopBar';
 import { OfficeCanvas } from '@/components/OfficeCanvas';
+import { PipelineStrip } from '@/components/PipelineStrip';
 import { InspectorPanel, type InspectorTab } from '@/components/InspectorPanel';
 import { ApiKeysModal } from '@/components/ApiKeysModal';
 import { HireAgentModal } from '@/components/HireAgentModal';
@@ -46,6 +47,8 @@ interface ToastNotice {
   message: string;
   action?: { label: string; onClick: () => void };
 }
+
+type MobileTab = 'office' | InspectorTab;
 
 export default function HomePage() {
   const [locale, setLocale] = useState<Locale>('es');
@@ -59,6 +62,7 @@ export default function HomePage() {
   );
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>('dev-architect');
   const [activeTab, setActiveTab] = useState<InspectorTab>('live');
+  const [mobileTab, setMobileTab] = useState<MobileTab>('office');
   const [run, setRun] = useState<WorkflowRun | null>(null);
   const [runsHistory, setRunsHistory] = useState<WorkflowRun[]>([]);
 
@@ -126,6 +130,9 @@ export default function HomePage() {
     const urlTab = params.get('tab');
     if (urlTab === 'live' || urlTab === 'deliverables' || urlTab === 'config') {
       setActiveTab(urlTab);
+      setMobileTab(urlTab);
+    } else if (urlTab === 'office') {
+      setMobileTab('office');
     }
 
     const repo = new LocalStorageRepository(local, savedLoc);
@@ -491,6 +498,17 @@ export default function HomePage() {
     setRememberKeys(false);
   };
 
+  const handleMobileTabChange = (tab: MobileTab) => {
+    setMobileTab(tab);
+    if (tab !== 'office') {
+      setActiveTab(tab);
+    }
+  };
+
+  const isRunActiveOrWaiting =
+    run?.status === 'running' || run?.status === 'waiting_approval';
+  const hasDeliverables = Boolean(run?.steps.some((s) => s.output.trim().length > 0));
+
   if (!activeOffice) return null;
 
   return (
@@ -568,8 +586,12 @@ export default function HomePage() {
       )}
 
       {/* Main Responsive Split Workspace */}
-      <main className="mx-auto grid w-full max-w-[1520px] flex-1 grid-cols-1 gap-5 p-3.5 sm:p-6 lg:grid-cols-12">
-        <section className="min-w-0 lg:col-span-7 xl:col-span-7">
+      <main className="mx-auto grid w-full max-w-[1520px] flex-1 grid-cols-1 gap-4 px-3.5 pb-[76px] pt-3.5 sm:gap-5 sm:p-6 lg:grid-cols-12 lg:pb-6">
+        <section
+          className={`min-w-0 lg:col-span-7 xl:col-span-7 ${
+            mobileTab === 'office' ? 'block' : 'hidden lg:block'
+          }`}
+        >
           <OfficeCanvas
             office={activeOffice}
             scene={scene}
@@ -600,14 +622,31 @@ export default function HomePage() {
           />
         </section>
 
-        <section className="min-w-0 lg:col-span-5 xl:col-span-5">
+        <section
+          className={`min-w-0 space-y-3 lg:col-span-5 lg:space-y-0 xl:col-span-5 ${
+            mobileTab !== 'office' ? 'block' : 'hidden lg:block'
+          }`}
+        >
+          {/* Mobile Shared Agent Pipeline Strip when inspecting Live / Deliverables / Config */}
+          <div className="lg:hidden">
+            <PipelineStrip
+              agents={activeOffice.agents}
+              run={run}
+              selectedAgentId={selectedAgentId}
+              onSelectAgent={(id) => setSelectedAgentId(id)}
+            />
+          </div>
+
           <InspectorPanel
             office={activeOffice}
             locale={locale}
             run={run}
             selectedAgentId={selectedAgentId}
             activeTab={activeTab}
-            onTabChange={setActiveTab}
+            onTabChange={(tab) => {
+              setActiveTab(tab);
+              setMobileTab(tab);
+            }}
             onApprove={() => {
               void orchestratorRef.current?.approve();
             }}
@@ -625,6 +664,83 @@ export default function HomePage() {
           />
         </section>
       </main>
+
+      {/* Mobile Native-Style Bottom Tab Navigation (< lg) */}
+      <nav
+        aria-label="Mobile navigation"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t backdrop-blur-2xl lg:hidden"
+        style={{
+          backgroundColor: 'var(--surface)',
+          borderColor: 'var(--border)',
+          paddingBottom: 'env(safe-area-inset-bottom)',
+        }}
+      >
+        {(
+          [
+            {
+              id: 'office' as const,
+              label: t(locale, 'nav.office'),
+              icon: Building2,
+              dot: false,
+            },
+            {
+              id: 'live' as const,
+              label: t(locale, 'inspector.tabLive'),
+              icon: Radio,
+              dot: isRunActiveOrWaiting,
+            },
+            {
+              id: 'deliverables' as const,
+              label: t(locale, 'inspector.tabDeliverables'),
+              icon: FileText,
+              dot: hasDeliverables,
+            },
+            {
+              id: 'config' as const,
+              label: t(locale, 'inspector.tabConfig'),
+              icon: Settings,
+              dot: false,
+            },
+          ] as const
+        ).map((item) => {
+          const active = mobileTab === item.id;
+          const Icon = item.icon;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => handleMobileTabChange(item.id)}
+              className="relative flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-medium"
+              style={{
+                color: active ? 'var(--accent)' : 'var(--muted)',
+                fontWeight: active ? 600 : 500,
+              }}
+            >
+              {active && (
+                <span
+                  className="absolute inset-x-3 top-0 h-[2.5px] rounded-b-full"
+                  style={{ backgroundColor: 'var(--accent)' }}
+                />
+              )}
+              <span className="relative">
+                <Icon className="h-[19px] w-[19px]" />
+                {item.dot && (
+                  <span
+                    className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full"
+                    style={{
+                      backgroundColor:
+                        item.id === 'live' && run?.status === 'waiting_approval'
+                          ? 'var(--ios-orange)'
+                          : 'var(--accent)',
+                    }}
+                  />
+                )}
+              </span>
+              <span className="truncate">{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
 
       {/* Modals */}
       <ApiKeysModal
@@ -655,6 +771,7 @@ export default function HomePage() {
         onSelectRun={(historical) => {
           orchestratorRef.current?.loadHistoricalRun(historical);
           setActiveTab('deliverables');
+          setMobileTab('deliverables');
         }}
         onDeleteRun={(runId) => {
           const next = repoRef.current?.deleteRun(runId);
