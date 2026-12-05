@@ -196,10 +196,10 @@ export function InspectorPanel({
   );
 
   return (
-    <div className="app-card flex h-full min-h-[420px] min-w-0 flex-col overflow-hidden rounded-[18px]">
+    <div className="app-card flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-[18px]">
       {/* Desktop Underline Tab Bar (Hidden on mobile where bottom nav handles tabs) */}
       <div
-        className="hidden grid-cols-3 border-b text-sm lg:grid"
+        className="hidden shrink-0 grid-cols-3 border-b text-sm lg:grid"
         style={{ borderColor: 'var(--border)' }}
       >
         {(
@@ -234,7 +234,7 @@ export function InspectorPanel({
       </div>
 
       {/* Content */}
-      <div className="flex-1 overflow-y-auto p-3.5 sm:p-5">
+      <div className="min-h-0 flex-1 overflow-y-auto p-3.5 sm:p-4">
         {activeTab === 'live' && (
           <div className="flex h-full flex-col gap-3.5">
             {selectedAgent ? (
@@ -531,7 +531,7 @@ export function InspectorPanel({
         )}
 
         {activeTab === 'config' && draft && selectedAgent && (
-          <form onSubmit={handleSaveDraft} className="space-y-4 text-[13px]">
+          <form onSubmit={handleSaveDraft} className="space-y-3 text-[13px]">
             {/* Header Row: Editando a Sofía · Paso 1 + Model Badge (Matches Mockup) */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -742,9 +742,9 @@ export function InspectorPanel({
               <textarea
                 value={draft.systemPrompt}
                 onChange={(e) => setDraft({ ...draft, systemPrompt: e.target.value })}
-                rows={5}
+                rows={4}
                 required
-                className="app-input w-full rounded-[10px] p-3 text-[13px] leading-relaxed"
+                className="app-input w-full rounded-[10px] p-2.5 text-[13px] leading-relaxed"
               />
             </label>
 

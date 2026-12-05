@@ -190,7 +190,7 @@ export function TopBar({
         borderColor: 'var(--border)',
       }}
     >
-      <div className="mx-auto flex w-full max-w-[1780px] items-center justify-between gap-2 px-3.5 py-2.5 sm:px-6 lg:px-7 lg:py-3">
+      <div className="mx-auto flex w-full max-w-[1780px] items-center justify-between gap-2 px-3.5 py-2 sm:px-6 lg:px-6 lg:py-2">
         {/* Left: Squircle Brand Icon + Office Picker + Desktop Menu */}
         <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3 lg:flex-initial">
           <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">

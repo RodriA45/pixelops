@@ -515,7 +515,7 @@ export default function HomePage() {
     <div
       data-theme={theme}
       data-scene={scene}
-      className="flex min-h-screen w-full flex-col overflow-x-hidden"
+      className="flex min-h-dvh w-full flex-col overflow-x-hidden lg:h-dvh lg:overflow-hidden"
       style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}
     >
       <TopBar
@@ -586,9 +586,9 @@ export default function HomePage() {
       )}
 
       {/* Main Responsive Split Workspace */}
-      <main className="mx-auto grid w-full max-w-[1780px] flex-1 grid-cols-1 gap-4 px-3.5 pb-[76px] pt-3.5 sm:gap-5 sm:p-6 lg:grid-cols-12 lg:px-7 lg:pb-6">
+      <main className="mx-auto grid w-full max-w-[1780px] min-h-0 flex-1 grid-cols-1 gap-4 px-3.5 pb-[76px] pt-3.5 sm:gap-4 sm:p-5 lg:grid-cols-12 lg:overflow-hidden lg:px-6 lg:py-3.5">
         <section
-          className={`min-w-0 lg:col-span-7 xl:col-span-8 ${
+          className={`min-h-0 min-w-0 lg:col-span-7 lg:h-full xl:col-span-8 ${
             mobileTab === 'office' ? 'block' : 'hidden lg:block'
           }`}
         >
@@ -623,7 +623,7 @@ export default function HomePage() {
         </section>
 
         <section
-          className={`min-w-0 space-y-3 lg:col-span-5 lg:space-y-0 xl:col-span-4 ${
+          className={`min-h-0 min-w-0 space-y-3 lg:col-span-5 lg:h-full lg:space-y-0 xl:col-span-4 ${
             mobileTab !== 'office' ? 'block' : 'hidden lg:block'
           }`}
         >

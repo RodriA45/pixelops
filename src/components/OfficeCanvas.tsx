@@ -153,13 +153,13 @@ export function OfficeCanvas({
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-3">
+    <div className="flex min-h-0 min-w-0 flex-col gap-2.5 lg:h-full">
       {/* Main Illustrated Office Stage Card */}
-      <div className="app-card overflow-hidden rounded-[18px]">
-        <div className="relative w-full overflow-hidden">
+      <div className="app-card flex min-h-0 flex-1 flex-col overflow-hidden rounded-[18px]">
+        <div className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden">
           <canvas
             ref={canvasRef}
-            className="block aspect-[1264/848] w-full object-contain"
+            className="block aspect-[1264/848] w-full object-contain lg:aspect-auto lg:h-full lg:w-full"
           />
 
           {/* Top Floating Frosted Glass HUDs */}
@@ -276,15 +276,17 @@ export function OfficeCanvas({
       </div>
 
       {/* Stacked Pipeline Cards Bar */}
-      <PipelineStrip
-        agents={office.agents}
-        run={run}
-        selectedAgentId={selectedAgentId}
-        onSelectAgent={onSelectAgent}
-      />
+      <div className="shrink-0">
+        <PipelineStrip
+          agents={office.agents}
+          run={run}
+          selectedAgentId={selectedAgentId}
+          onSelectAgent={onSelectAgent}
+        />
+      </div>
 
       {/* Mission Composer Card */}
-      <form onSubmit={handleSubmit} className="app-card rounded-[16px] p-4">
+      <form onSubmit={handleSubmit} className="app-card shrink-0 rounded-[16px] px-4 py-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1">
             <textarea
