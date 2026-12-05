@@ -53,7 +53,7 @@ export function PipelineStrip({
             <button
               type="button"
               onClick={() => onSelectAgent(agent.id)}
-              className="flex min-w-[126px] shrink-0 flex-col items-start rounded-[11px] border px-3 py-2 text-left transition-transform active:scale-[0.98] sm:min-w-[132px] sm:px-3.5"
+              className="flex min-w-[130px] shrink-0 flex-col items-start rounded-[12px] border px-3.5 py-2 text-left transition-transform active:scale-[0.98] sm:min-w-[152px] sm:px-4 sm:py-2.5"
               style={
                 selected
                   ? {
@@ -68,12 +68,12 @@ export function PipelineStrip({
               }
             >
               <div className="flex w-full items-center justify-between gap-2">
-                <span className="truncate text-[13px] font-semibold" style={{ color: 'var(--text)' }}>
+                <span className="truncate text-[13px] font-semibold sm:text-sm" style={{ color: 'var(--text)' }}>
                   {agent.name}
                 </span>
                 {dotColor && <span className={`h-2 w-2 shrink-0 rounded-full ${dotColor}`} />}
               </div>
-              <span className="mt-0.5 truncate text-[11px]" style={{ color: 'var(--muted)' }}>
+              <span className="mt-0.5 truncate text-[11px] sm:text-xs" style={{ color: 'var(--muted)' }}>
                 {agent.role}
               </span>
             </button>

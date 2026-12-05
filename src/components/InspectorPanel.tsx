@@ -199,7 +199,7 @@ export function InspectorPanel({
     <div className="app-card flex h-full min-h-[420px] min-w-0 flex-col overflow-hidden rounded-[18px]">
       {/* Desktop Underline Tab Bar (Hidden on mobile where bottom nav handles tabs) */}
       <div
-        className="hidden grid-cols-3 border-b text-[13px] lg:grid"
+        className="hidden grid-cols-3 border-b text-sm lg:grid"
         style={{ borderColor: 'var(--border)' }}
       >
         {(
@@ -241,13 +241,13 @@ export function InspectorPanel({
               <>
                 {/* Agent Dossier Header with Illustrated Portrait */}
                 <div
-                  className="rounded-[14px] border p-3.5"
+                  className="rounded-[14px] border p-4"
                   style={{ backgroundColor: 'var(--surface-2)', borderColor: 'var(--border)' }}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex min-w-0 items-center gap-3.5">
                       <div
-                        className="relative h-11 w-11 shrink-0 overflow-hidden rounded-[12px] border"
+                        className="relative h-12 w-12 shrink-0 overflow-hidden rounded-[12px] border"
                         style={{
                           backgroundColor: AVATAR_CARD_BG[selectedAgent.avatarId] ?? '#60a5fa',
                           borderColor: 'rgba(255,255,255,0.22)',
@@ -261,16 +261,16 @@ export function InspectorPanel({
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="truncate text-sm font-bold" style={{ color: 'var(--text)' }}>
+                          <span className="truncate text-[15px] font-bold" style={{ color: 'var(--text)' }}>
                             {selectedAgent.name}
                           </span>
-                          <span className="truncate text-xs" style={{ color: 'var(--muted)' }}>
+                          <span className="truncate text-[13px]" style={{ color: 'var(--muted)' }}>
                             · {selectedAgent.role}
                           </span>
                         </div>
                         {resolvedModel && (
                           <div
-                            className="mt-0.5 flex items-center gap-1.5 truncate font-mono text-[11px]"
+                            className="mt-0.5 flex items-center gap-1.5 truncate font-mono text-xs"
                             style={{ color: 'var(--muted)' }}
                           >
                             <span>
@@ -287,7 +287,7 @@ export function InspectorPanel({
                     </div>
 
                     <span
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium"
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium"
                       style={{
                         backgroundColor: 'var(--surface)',
                         borderColor: 'var(--border)',
@@ -359,10 +359,10 @@ export function InspectorPanel({
                   {activeStep?.output ? (
                     <MarkdownView content={activeStep.output} locale={locale} />
                   ) : (
-                    <div className="space-y-3.5 text-xs">
+                    <div className="space-y-4 text-[13px]">
                       <div className="flex flex-wrap items-center gap-2">
                         <span
-                          className="rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase"
+                          className="rounded-md border px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase"
                           style={{
                             borderColor: 'var(--border)',
                             backgroundColor: 'var(--surface-2)',
@@ -373,8 +373,8 @@ export function InspectorPanel({
                           {sortedAgents.length}
                         </span>
                         {selectedAgent.requireApproval && (
-                          <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-500">
-                            <ShieldCheck className="h-3 w-3" />
+                          <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-500">
+                            <ShieldCheck className="h-3.5 w-3.5" />
                             <span>
                               {locale === 'es' ? 'Revisión humana activa' : 'Human approval gate'}
                             </span>
@@ -384,13 +384,13 @@ export function InspectorPanel({
 
                       <div>
                         <div
-                          className="mb-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider"
+                          className="mb-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider"
                           style={{ color: 'var(--muted)' }}
                         >
                           {locale === 'es' ? 'Especialidad asignada' : 'Assigned brief'}
                         </div>
                         <p
-                          className="rounded-[10px] border p-3 leading-relaxed"
+                          className="rounded-[10px] border p-3.5 text-sm leading-relaxed"
                           style={{
                             borderColor: 'var(--border)',
                             backgroundColor: 'var(--surface-2)',
@@ -401,7 +401,7 @@ export function InspectorPanel({
                         </p>
                       </div>
 
-                      <p className="text-[11px]" style={{ color: 'var(--muted)' }}>
+                      <p className="text-xs" style={{ color: 'var(--muted)' }}>
                         {t(locale, 'inspector.noRunYet')}
                       </p>
                     </div>
@@ -531,11 +531,11 @@ export function InspectorPanel({
         )}
 
         {activeTab === 'config' && draft && selectedAgent && (
-          <form onSubmit={handleSaveDraft} className="space-y-4 text-xs">
+          <form onSubmit={handleSaveDraft} className="space-y-4 text-[13px]">
             {/* Header Row: Editando a Sofía · Paso 1 + Model Badge (Matches Mockup) */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <h2 className="text-[15px] font-bold tracking-tight" style={{ color: 'var(--text)' }}>
+                <h2 className="text-base font-bold tracking-tight" style={{ color: 'var(--text)' }}>
                   {t(locale, 'config.editingAgent')} {draft.name}
                   <span className="ml-1.5 font-normal" style={{ color: 'var(--muted)' }}>
                     · {t(locale, 'canvas.stepProgress')} {agentOrderIdx + 1}

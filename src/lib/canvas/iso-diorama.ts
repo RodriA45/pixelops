@@ -46,10 +46,10 @@ export interface IsoDeskSpec {
 
 export const ISO_PROJ: IsoProjector = {
   originX: 604,
-  originY: 256,
-  tileW: 44,
-  tileH: 22,
-  unitZ: 24,
+  originY: 238,
+  tileW: 48,
+  tileH: 24,
+  unitZ: 25.5,
 };
 
 export function isoToScreen(gx: number, gy: number, gz = 0, p: IsoProjector = ISO_PROJ): ScreenPt {

@@ -1,40 +1,32 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
-  <!-- Hard ink shadow -->
-  <rect x="2" y="15" width="14" height="1" fill="#2A211B" />
-  <rect x="15" y="2" width="1" height="13" fill="#2A211B" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="po-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2997FF" />
+      <stop offset="100%" stop-color="#1D4ED8" />
+    </linearGradient>
+    <linearGradient id="po-shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+  </defs>
 
-  <!-- Outer ink border -->
-  <rect x="0" y="0" width="15" height="15" fill="#2A211B" />
+  <!-- Apple Squircle Base -->
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#po-bg)" />
+  <!-- Subtle Top Specular Sheen -->
+  <rect x="3" y="3" width="58" height="28" rx="14" fill="url(#po-shine)" />
+  <!-- Crisp Inner Rim -->
+  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="14.25" fill="none" stroke="#93C5FD" stroke-opacity="0.4" stroke-width="1.5" />
 
-  <!-- Vermilion pixel stamp fill -->
-  <rect x="1" y="1" width="13" height="13" fill="#E0532F" />
-  <!-- Top pixel highlight & bottom pixel shade -->
-  <rect x="1" y="1" width="13" height="1" fill="#EF7352" />
-  <rect x="1" y="13" width="13" height="1" fill="#B83A1B" />
-
-  <!-- Pixel drop shadow (+1, +1) -->
-  <rect x="4" y="5" width="1" height="7" fill="#7A2210" />
-  <rect x="5" y="5" width="2" height="1" fill="#7A2210" />
-  <rect x="5" y="8" width="2" height="1" fill="#7A2210" />
-  <rect x="7" y="6" width="1" height="2" fill="#7A2210" />
-
-  <rect x="10" y="5" width="2" height="1" fill="#7A2210" />
-  <rect x="10" y="11" width="2" height="1" fill="#7A2210" />
-  <rect x="9" y="6" width="1" height="5" fill="#7A2210" />
-  <rect x="12" y="6" width="1" height="5" fill="#7A2210" />
-
-  <!-- Ivory pixel 'P' (x=3..6, y=4..10) -->
-  <rect x="3" y="4" width="1" height="7" fill="#FBF8F1" />
-  <rect x="4" y="4" width="2" height="1" fill="#FBF8F1" />
-  <rect x="4" y="7" width="2" height="1" fill="#FBF8F1" />
-  <rect x="6" y="5" width="1" height="2" fill="#FBF8F1" />
-
-  <!-- Ivory pixel 'O' (x=8..11, y=4..10) -->
-  <rect x="9" y="4" width="2" height="1" fill="#FBF8F1" />
-  <rect x="9" y="10" width="2" height="1" fill="#FBF8F1" />
-  <rect x="8" y="5" width="1" height="5" fill="#FBF8F1" />
-  <rect x="11" y="5" width="1" height="5" fill="#FBF8F1" />
-
-  <!-- Warm cream corner LED pixel -->
-  <rect x="12" y="2" width="1" height="1" fill="#FFF6D8" />
+  <!-- Bold Crisp PO Monogram -->
+  <text
+    x="32"
+    y="35"
+    text-anchor="middle"
+    dominant-baseline="middle"
+    fill="#FFFFFF"
+    font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
+    font-size="29"
+    font-weight="800"
+    letter-spacing="-1.5"
+  >PO</text>
 </svg>

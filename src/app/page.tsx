@@ -541,7 +541,7 @@ export default function HomePage() {
 
       {/* Toast Notification Banner */}
       {toast && (
-        <div className="mx-auto mt-3 w-full max-w-[1520px] px-3.5 sm:px-6">
+        <div className="mx-auto mt-3 w-full max-w-[1780px] px-4 sm:px-7">
           <div
             className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium shadow-sm ${
               toast.kind === 'error'
@@ -586,9 +586,9 @@ export default function HomePage() {
       )}
 
       {/* Main Responsive Split Workspace */}
-      <main className="mx-auto grid w-full max-w-[1520px] flex-1 grid-cols-1 gap-4 px-3.5 pb-[76px] pt-3.5 sm:gap-5 sm:p-6 lg:grid-cols-12 lg:pb-6">
+      <main className="mx-auto grid w-full max-w-[1780px] flex-1 grid-cols-1 gap-4 px-3.5 pb-[76px] pt-3.5 sm:gap-5 sm:p-6 lg:grid-cols-12 lg:px-7 lg:pb-6">
         <section
-          className={`min-w-0 lg:col-span-7 xl:col-span-7 ${
+          className={`min-w-0 lg:col-span-7 xl:col-span-8 ${
             mobileTab === 'office' ? 'block' : 'hidden lg:block'
           }`}
         >
@@ -623,7 +623,7 @@ export default function HomePage() {
         </section>
 
         <section
-          className={`min-w-0 space-y-3 lg:col-span-5 lg:space-y-0 xl:col-span-5 ${
+          className={`min-w-0 space-y-3 lg:col-span-5 lg:space-y-0 xl:col-span-4 ${
             mobileTab !== 'office' ? 'block' : 'hidden lg:block'
           }`}
         >

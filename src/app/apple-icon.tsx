@@ -16,29 +16,16 @@ export default function AppleIcon() {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          background: '#F5EFE2',
-          padding: 18,
+          background: 'linear-gradient(145deg, #2997FF 0%, #1D4ED8 100%)',
+          borderRadius: 40,
+          color: '#FFFFFF',
+          fontSize: 82,
+          fontWeight: 800,
+          fontFamily: 'monospace',
+          letterSpacing: '-4px',
         }}
       >
-        <div
-          style={{
-            width: '100%',
-            height: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            background: '#E0532F',
-            border: '10px solid #2A211B',
-            boxShadow: '10px 10px 0 #2A211B',
-            color: '#FBF8F1',
-            fontSize: 64,
-            fontWeight: 900,
-            fontFamily: 'monospace',
-            letterSpacing: '-2px',
-          }}
-        >
-          PO
-        </div>
+        PO
       </div>
     ),
     { ...size }

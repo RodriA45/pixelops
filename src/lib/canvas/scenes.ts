@@ -61,8 +61,8 @@ export const SCENE_DEFINITIONS: Record<SceneId, SceneDefinition> = {
   tower: {
     id: 'tower',
     imageUrl: '',
-    standHeightPx: 92,
-    seatedHeightPx: 78,
+    standHeightPx: 102,
+    seatedHeightPx: 86,
     monitorGlowColor: 'rgba(56, 189, 248, 0.45)',
     seats: buildSeatsFromIso('tower'),
     loungeSpots: [
@@ -85,8 +85,8 @@ export const SCENE_DEFINITIONS: Record<SceneId, SceneDefinition> = {
   studio: {
     id: 'studio',
     imageUrl: '',
-    standHeightPx: 96,
-    seatedHeightPx: 82,
+    standHeightPx: 106,
+    seatedHeightPx: 90,
     monitorGlowColor: 'rgba(14, 165, 233, 0.42)',
     seats: buildSeatsFromIso('studio'),
     loungeSpots: [
@@ -103,8 +103,8 @@ export const SCENE_DEFINITIONS: Record<SceneId, SceneDefinition> = {
   loft: {
     id: 'loft',
     imageUrl: '',
-    standHeightPx: 94,
-    seatedHeightPx: 80,
+    standHeightPx: 104,
+    seatedHeightPx: 88,
     monitorGlowColor: 'rgba(251, 191, 36, 0.40)',
     seats: buildSeatsFromIso('loft'),
     loungeSpots: [
