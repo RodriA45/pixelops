@@ -52,52 +52,51 @@ export interface DepartmentLabel3D {
 }
 
 /**
- * Shared 22m x 16m architectural 3D floor plan (`x: -11..+11`, `z: -8..+8`)
- * carefully zoned so all 3 distinct 3D themes (Penthouse, Estudio, Maqueta)
- * share verified obstacle-free corridors, 6 interactive workstations,
- * executive hub, lounge, coffee bar, and neon floor data-flow conduits.
+ * Shared 24m x 17m architectural 3D floor plan (`x: -12..+12`, `z: -8.5..+8.5`)
+ * with telephoto isometric camera framing (FOV 28) so all 3 distinct 3D themes
+ * (Penthouse, Estudio, Maqueta) fill ~82% of the viewport with verified walkable corridors.
  */
 export const CAMERA_PRESETS: Record<CameraPresetId, CameraPreset> = {
   overview: {
     id: 'overview',
-    position: { x: 14.5, y: 14.2, z: 16.5 },
-    target: { x: 0.2, y: 0.8, z: 0.4 },
+    position: { x: 15.8, y: 17.6, z: 17.4 },
+    target: { x: 0.0, y: 0.65, z: 0.2 },
   },
   engineering: {
     id: 'engineering',
-    position: { x: 9.2, y: 7.4, z: 8.6 },
-    target: { x: 2.8, y: 1.0, z: -1.4 },
+    position: { x: 10.8, y: 8.6, z: 9.8 },
+    target: { x: 2.6, y: 0.9, z: -1.4 },
   },
   executive: {
     id: 'executive',
-    position: { x: -1.2, y: 6.8, z: 4.5 },
-    target: { x: -6.2, y: 1.1, z: -3.6 },
+    position: { x: -1.4, y: 7.4, z: 6.4 },
+    target: { x: -6.8, y: 1.0, z: -3.6 },
   },
   lounge: {
     id: 'lounge',
-    position: { x: 2.2, y: 6.2, z: 12.6 },
-    target: { x: -3.8, y: 0.9, z: 4.5 },
+    position: { x: 3.4, y: 7.4, z: 13.8 },
+    target: { x: -3.2, y: 0.85, z: 4.5 },
   },
 };
 
 export const DEPARTMENT_LABELS: DepartmentLabel3D[] = [
   {
     id: 'executive',
-    pos: { x: -6.2, y: 0.08, z: -0.6 },
+    pos: { x: -6.2, y: 0.08, z: -0.5 },
     labelEs: 'DIRECCIÓN',
     labelEn: 'EXECUTIVE',
     accent: '#f59e0b',
   },
   {
     id: 'engineering',
-    pos: { x: 3.0, y: 0.08, z: 2.2 },
+    pos: { x: 3.4, y: 0.08, z: 2.65 },
     labelEs: 'INGENIERÍA',
     labelEn: 'ENGINEERING',
     accent: '#0a84ff',
   },
   {
     id: 'lounge',
-    pos: { x: -3.8, y: 0.08, z: 6.9 },
+    pos: { x: -3.8, y: 0.08, z: 7.05 },
     labelEs: 'LOUNGE & CAFÉ',
     labelEn: 'LOUNGE & CAFE',
     accent: '#30d158',

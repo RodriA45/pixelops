@@ -1,5 +1,10 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type {
   AgentConfig,
   AgentStatus,
@@ -102,6 +107,10 @@ const WALK_SPEED_MPS = 2.65;
 export class OfficeEngine3D {
   private container: HTMLElement | null = null;
   private renderer: THREE.WebGLRenderer | null = null;
+  private composer: EffectComposer | null = null;
+  private bloomPass: UnrealBloomPass | null = null;
+  private envTarget: THREE.WebGLRenderTarget | null = null;
+  private rightInset = 0;
   private scene = new THREE.Scene();
   private camera: THREE.PerspectiveCamera | null = null;
   private controls: OrbitControls | null = null;
@@ -169,18 +178,41 @@ export class OfficeEngine3D {
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.08;
+      renderer.toneMappingExposure = 1.06;
       container.innerHTML = '';
       container.appendChild(renderer.domElement);
       this.renderer = renderer;
+
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const envScene = new RoomEnvironment();
+      this.envTarget = pmrem.fromScene(envScene, 0.04);
+      this.scene.environment = this.envTarget.texture;
+      envScene.dispose();
+      pmrem.dispose();
     } catch {
       return false;
     }
 
-    const camera = new THREE.PerspectiveCamera(40, w / h, 0.2, 160);
+    const camera = new THREE.PerspectiveCamera(28, w / h, 0.3, 180);
     const ov = CAMERA_PRESETS.overview;
     camera.position.set(ov.position.x, ov.position.y, ov.position.z);
     this.camera = camera;
+    this.applyViewOffset(w, h);
+
+    if (this.renderer) {
+      try {
+        const composer = new EffectComposer(this.renderer);
+        composer.addPass(new RenderPass(this.scene, camera));
+        const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.24, 0.42, 0.94);
+        composer.addPass(bloom);
+        composer.addPass(new OutputPass());
+        this.bloomPass = bloom;
+        this.composer = composer;
+      } catch {
+        this.composer = null;
+        this.bloomPass = null;
+      }
+    }
 
     const controls = new OrbitControls(camera, this.renderer.domElement);
     controls.target.set(ov.target.x, ov.target.y, ov.target.z);
@@ -188,8 +220,8 @@ export class OfficeEngine3D {
     controls.dampingFactor = 0.075;
     controls.maxPolarAngle = Math.PI * 0.46;
     controls.minPolarAngle = Math.PI * 0.14;
-    controls.minDistance = 4.2;
-    controls.maxDistance = 36;
+    controls.minDistance = 2.6;
+    controls.maxDistance = 42;
     controls.addEventListener('start', () => {
       // Yield flight immediately whenever the user grabs the 3D camera manually
       this.cameraFlight = null;
@@ -250,6 +282,12 @@ export class OfficeEngine3D {
     this.controls = null;
     this.world?.dispose();
     this.world = null;
+    this.composer?.dispose();
+    this.composer = null;
+    this.bloomPass = null;
+    this.envTarget?.dispose();
+    this.envTarget = null;
+    this.scene.environment = null;
     this.renderer?.dispose();
     this.renderer = null;
     if (this.container) {
@@ -285,6 +323,25 @@ export class OfficeEngine3D {
     this.selectedAgentId = agentId;
   }
 
+  setRightInset(px: number): void {
+    if (this.rightInset === px) return;
+    this.rightInset = px;
+    if (this.container && this.camera) {
+      const w = Math.max(1, this.container.clientWidth);
+      const h = Math.max(1, this.container.clientHeight);
+      this.applyViewOffset(w, h);
+    }
+  }
+
+  private applyViewOffset(w: number, h: number): void {
+    if (!this.camera) return;
+    if (w >= 1024 && this.rightInset > 0) {
+      this.camera.setViewOffset(w, h, this.rightInset * 0.46, 0, w, h);
+    } else {
+      this.camera.clearViewOffset();
+    }
+  }
+
   /** Smoothly fly the 3D camera to a department preset */
   flyToPreset(presetId: CameraPresetId): void {
     const preset = CAMERA_PRESETS[presetId];
@@ -299,14 +356,41 @@ export class OfficeEngine3D {
     };
   }
 
-  /** Smoothly fly the 3D camera right to a specific agent's desk/face (David Chavarin style!) */
-  flyToAgent(agentId: string): void {
+  /**
+   * Smoothly fly the 3D camera directly to frame the agent's FACE & keyboard
+   * from an unobstructed front-3/4 angle (David Chavarin / IA no Seu Tempo style!).
+   */
+  flyToAgent(agentId: string, immediate = false): void {
     const actor = this.actors.get(agentId);
     if (!actor || !this.camera || !this.controls) return;
-    const focusY = actor.isSeated ? 1.05 : 1.2;
-    const endTarget = new THREE.Vector3(actor.pos.x, focusY, actor.pos.z);
-    // Position camera nicely in front-right & slightly elevated to frame the agent + monitors!
-    const endPos = new THREE.Vector3(actor.pos.x + 2.6, focusY + 2.15, actor.pos.z + 3.4);
+
+    const fx = Math.sin(actor.yaw);
+    const fz = Math.cos(actor.yaw);
+    const rx = Math.cos(actor.yaw);
+    const rz = -Math.sin(actor.yaw);
+
+    const targetY = actor.isSeated ? 1.18 : 1.32;
+    const endTarget = new THREE.Vector3(
+      actor.pos.x + fx * (actor.isSeated ? 0.14 : 0),
+      targetY,
+      actor.pos.z + fz * (actor.isSeated ? 0.14 : 0)
+    );
+    const fwdDist = actor.isSeated ? 2.75 : 3.2;
+    const sideDist = actor.isSeated ? 2.25 : 1.75;
+    const endPos = new THREE.Vector3(
+      actor.pos.x + fx * fwdDist + rx * sideDist,
+      targetY + (actor.isSeated ? 1.28 : 1.08),
+      actor.pos.z + fz * fwdDist + rz * sideDist
+    );
+
+    if (immediate) {
+      this.cameraFlight = null;
+      this.camera.position.copy(endPos);
+      this.controls.target.copy(endTarget);
+      this.controls.update();
+      return;
+    }
+
     this.cameraFlight = {
       startPos: this.camera.position.clone(),
       endPos,
@@ -339,9 +423,10 @@ export class OfficeEngine3D {
           this.actorsGroup.add(existing.rig.root);
         }
       } else {
+        const loungePool = [LOUNGE_SPOTS_3D[1], LOUNGE_SPOTS_3D[3], LOUNGE_SPOTS_3D[2], LOUNGE_SPOTS_3D[0]];
         const desk = DESKS_3D[agent.deskSlot] ?? DESKS_3D[0];
-        const lounge = LOUNGE_SPOTS_3D[idx % LOUNGE_SPOTS_3D.length];
-        const startAtDesk = idx === 0;
+        const lounge = loungePool[(idx - 2 + loungePool.length) % loungePool.length];
+        const startAtDesk = idx < 2;
         const pos = startAtDesk ? { ...desk.seatPos } : { ...lounge.pos };
         const yaw = startAtDesk ? desk.facingYaw : lounge.facingYaw;
 
@@ -504,35 +589,42 @@ export class OfficeEngine3D {
     const meta = SCENE_STYLE_META[this.sceneId];
     const isDark = this.theme === 'dark';
 
-    let bgHex = 0x0b101b;
+    let bgHex = 0x0d1829;
     if (this.sceneId === 'tower') {
-      bgHex = isDark ? 0x090f1d : 0xdbeafe;
+      bgHex = isDark ? 0x0d1829 : 0xdbeafe;
     } else if (this.sceneId === 'studio') {
-      bgHex = isDark ? 0x0e1525 : 0xeef2f7;
+      bgHex = isDark ? 0x131d33 : 0xeaf0f6;
     } else {
-      bgHex = isDark ? 0x111722 : 0xf1f5f9;
+      // Bright tabletop gallery backdrop for LEGO Maqueta so white bricks pop cleanly!
+      bgHex = isDark ? 0x1e2636 : 0xf1f4f8;
     }
 
     this.scene.background = new THREE.Color(bgHex);
     this.scene.fog = new THREE.Fog(bgHex, meta.fogNear, meta.fogFar);
+    this.scene.environmentIntensity = this.sceneId === 'tower' ? 0.52 : 0.42;
+    if (this.bloomPass) {
+      this.bloomPass.strength = this.sceneId === 'tower' ? 0.24 : 0;
+    }
 
     if (this.ambientLight && this.keyLight && this.fillLight) {
       if (this.sceneId === 'tower' && isDark) {
-        this.ambientLight.intensity = 1.05;
+        this.ambientLight.intensity = 1.02;
         this.keyLight.intensity = 1.55;
         this.keyLight.color.setHex(0xfff1dc);
         this.fillLight.intensity = 0.78;
         this.fillLight.color.setHex(0x38bdf8);
       } else if (this.sceneId === 'studio') {
-        this.ambientLight.intensity = isDark ? 0.95 : 1.25;
-        this.keyLight.intensity = isDark ? 1.45 : 1.75;
+        this.ambientLight.intensity = isDark ? 0.88 : 1.05;
+        this.keyLight.intensity = isDark ? 1.25 : 1.45;
         this.keyLight.color.setHex(0xfffbeb);
-        this.fillLight.intensity = 0.55;
+        this.fillLight.intensity = 0.48;
+        this.fillLight.color.setHex(0x93c5fd);
       } else {
-        this.ambientLight.intensity = isDark ? 0.9 : 1.15;
-        this.keyLight.intensity = 1.5;
-        this.keyLight.color.setHex(0xfff4e0);
+        this.ambientLight.intensity = isDark ? 0.96 : 1.08;
+        this.keyLight.intensity = 1.42;
+        this.keyLight.color.setHex(0xfffaf0);
         this.fillLight.intensity = 0.5;
+        this.fillLight.color.setHex(0x93c5fd);
       }
     }
   }
@@ -599,8 +691,10 @@ export class OfficeEngine3D {
     const w = Math.max(1, this.container.clientWidth);
     const h = Math.max(1, this.container.clientHeight);
     this.camera.aspect = w / h;
+    this.applyViewOffset(w, h);
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+    this.composer?.setSize(w, h);
   }
 
   private startLoop(): void {
@@ -649,11 +743,17 @@ export class OfficeEngine3D {
     }
     this.controls?.update();
 
-    // 2. Ambient World Animations (Holographic Command Orb + Office Dog Tail!)
+    // 2. Ambient World Animations (Holographic Command Orb + Office Dog Tail + Ping-Pong!)
     if (this.world) {
       this.world.commandOrb.rotation.y += dt * 1.1;
-      this.world.commandOrb.position.y = 0.86 + Math.sin(this.elapsed * 2.4) * 0.08;
+      this.world.commandOrb.position.y = 0.88 + Math.sin(this.elapsed * 2.4) * 0.08;
       this.world.officeDogTail.rotation.x = Math.sin(this.elapsed * 7.5) * 0.42;
+      if (this.world.ppBall) {
+        const arc = Math.abs(Math.sin(this.elapsed * 3.8));
+        this.world.ppBall.position.x = 6.0 + Math.sin(this.elapsed * 3.8 - Math.PI / 2) * 0.95;
+        this.world.ppBall.position.y = 0.86 + arc * 0.24;
+        this.world.ppBall.position.z = 5.2 + Math.cos(this.elapsed * 2.1) * 0.38;
+      }
     }
 
     // 3. Actors Movement & Articulation
@@ -832,7 +932,12 @@ export class OfficeEngine3D {
 
   private render(): void {
     if (!this.renderer || !this.camera || !this.container) return;
-    this.renderer.render(this.scene, this.camera);
+    // Selective bloom only for Penthouse neon conduits; Studio & Maqueta use crisp native MSAA without whitewash haze
+    if (this.composer && this.sceneId === 'tower') {
+      this.composer.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
 
     // Project 3D positions to crisp 2D screen coordinates for floating HTML nameplates & empty desk `+` pins
     if (this.callbacks.onHudFrame) {
@@ -860,12 +965,15 @@ export class OfficeEngine3D {
         });
       }
 
+      const camDist = this.camera.position.distanceTo(this.controls?.target ?? this.scene.position);
+      const showEmptyPins = camDist >= 6.5;
       const emptyHuds: HudEmptyDeskProjection[] = [];
       for (const desk of DESKS_3D) {
         if (occupiedSlots.has(desk.slot)) continue;
         v.set(desk.seatPos.x, 1.05, desk.seatPos.z);
         v.project(this.camera);
-        const visible = v.z < 1 && v.x >= -1.05 && v.x <= 1.05 && v.y >= -1.05 && v.y <= 1.05;
+        const visible =
+          showEmptyPins && v.z < 1 && v.x >= -1.05 && v.x <= 1.05 && v.y >= -1.05 && v.y <= 1.05;
         emptyHuds.push({
           slot: desk.slot,
           screenX: (v.x * 0.5 + 0.5) * w,

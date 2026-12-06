@@ -22,7 +22,7 @@ import { SCENE_LIST } from '@/lib/canvas/scenes';
 import { t, type I18nKey } from '@/lib/i18n';
 
 export interface OfficeViewport3DHandle {
-  flyToAgent: (agentId: string) => void;
+  flyToAgent: (agentId: string, immediate?: boolean) => void;
   flyToPreset: (preset: CameraPresetId) => void;
 }
 
@@ -35,6 +35,7 @@ interface OfficeViewport3DProps {
   run: WorkflowRun | null;
   selectedAgentId: string | null;
   missionPrompt: string;
+  rightInset?: number;
   onSceneChange: (scene: SceneId) => void;
   onSelectAgent: (agentId: string) => void;
   onSelectEmptyDesk: (deskSlot: DeskSlot) => void;
@@ -58,6 +59,7 @@ export const OfficeViewport3D = React.forwardRef<OfficeViewport3DHandle, OfficeV
       run,
       selectedAgentId,
       missionPrompt,
+      rightInset = 0,
       onSceneChange,
       onSelectAgent,
       onSelectEmptyDesk,
@@ -79,8 +81,8 @@ export const OfficeViewport3D = React.forwardRef<OfficeViewport3DHandle, OfficeV
     useImperativeHandle(
       ref,
       () => ({
-        flyToAgent: (agentId: string) => {
-          engineRef.current?.flyToAgent(agentId);
+        flyToAgent: (agentId: string, immediate = false) => {
+          engineRef.current?.flyToAgent(agentId, immediate);
         },
         flyToPreset: (preset: CameraPresetId) => {
           setActivePreset(preset);
@@ -173,6 +175,10 @@ export const OfficeViewport3D = React.forwardRef<OfficeViewport3DHandle, OfficeV
     useEffect(() => {
       engineRef.current?.setMissionTitle(missionPrompt || office.name);
     }, [missionPrompt, office.name]);
+
+    useEffect(() => {
+      engineRef.current?.setRightInset(rightInset);
+    }, [rightInset]);
 
     const occupiedSlots = new Set(office.agents.map((a) => a.deskSlot));
     const freeSlots = ([0, 1, 2, 3, 4, 5] as DeskSlot[]).filter((s) => !occupiedSlots.has(s));

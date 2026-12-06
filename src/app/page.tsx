@@ -90,7 +90,7 @@ export default function HomePage() {
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>('dev-architect');
   const [activeTab, setActiveTab] = useState<InspectorTab>('live');
   const [mobileTab, setMobileTab] = useState<MobileTab>('office');
-  const [drawerOpen, setDrawerOpen] = useState<boolean>(true);
+  const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
   const [run, setRun] = useState<WorkflowRun | null>(null);
   const [runsHistory, setRunsHistory] = useState<WorkflowRun[]>([]);
 
@@ -165,9 +165,13 @@ export default function HomePage() {
     }
 
     const urlDrawer = params.get('drawer');
-    if (urlDrawer === '0' || urlDrawer === 'false') {
+    if (urlDrawer === '1' || urlDrawer === 'true') {
+      setDrawerOpen(true);
+    } else if (urlDrawer === '0' || urlDrawer === 'false') {
       setDrawerOpen(false);
     }
+
+    const urlFocus = params.get('focus');
 
     const repo = new LocalStorageRepository(local, savedLoc);
     repoRef.current = repo;
@@ -176,10 +180,18 @@ export default function HomePage() {
     const firstOffice = loadedOffices[0];
     if (firstOffice) {
       setActiveOfficeId(firstOffice.id);
-      setSelectedAgentId(firstOffice.agents[0]?.id ?? null);
+      setSelectedAgentId(urlFocus ?? firstOffice.agents[0]?.id ?? null);
       if (firstOffice.templateKey === 'dev-squad' || firstOffice.templateKey === 'research-studio') {
         setMissionPrompt(getExamplePrompt(firstOffice.templateKey, savedLoc));
       }
+    }
+    if (urlFocus) {
+      requestAnimationFrame(() => {
+        viewport3DRef.current?.flyToAgent(urlFocus, true);
+      });
+      setTimeout(() => {
+        viewport3DRef.current?.flyToAgent(urlFocus, true);
+      }, 250);
     }
     setRunsHistory(repo.listRuns());
 
@@ -678,6 +690,7 @@ export default function HomePage() {
             run={run}
             selectedAgentId={selectedAgentId}
             missionPrompt={missionPrompt}
+            rightInset={drawerOpen ? 430 : 0}
             onSceneChange={handleSceneChange}
             onSelectAgent={(id) => {
               setSelectedAgentId(id);
