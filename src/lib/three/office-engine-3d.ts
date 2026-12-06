@@ -176,7 +176,7 @@ export class OfficeEngine3D {
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(w, h);
       renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.shadowMap.type = THREE.PCFShadowMap;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.06;
       container.innerHTML = '';
@@ -278,6 +278,18 @@ export class OfficeEngine3D {
     }
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
+    for (const actor of this.actors.values()) {
+      this.actorsGroup.remove(actor.rig.root);
+      disposeObject3D(actor.rig.root);
+    }
+    this.actors.clear();
+    while (this.pulsesGroup.children.length > 0) {
+      const child = this.pulsesGroup.children[0];
+      this.pulsesGroup.remove(child);
+      disposeObject3D(child, false);
+    }
+    this.pulseGeo.dispose();
+    this.dataPulses = [];
     this.controls?.dispose();
     this.controls = null;
     this.world?.dispose();
@@ -404,6 +416,7 @@ export class OfficeEngine3D {
     for (const [id, existing] of this.actors.entries()) {
       if (!nextIds.has(id)) {
         this.actorsGroup.remove(existing.rig.root);
+        disposeObject3D(existing.rig.root);
         this.actors.delete(id);
       }
     }
@@ -412,13 +425,26 @@ export class OfficeEngine3D {
       const existing = this.actors.get(agent.id);
       if (existing) {
         const avatarChanged = existing.config.avatarId !== agent.avatarId;
+        const deskChanged = existing.config.deskSlot !== agent.deskSlot;
         existing.config = agent;
         if (avatarChanged) {
           this.actorsGroup.remove(existing.rig.root);
+          disposeObject3D(existing.rig.root);
           existing.rig = createCharacter3D(agent.avatarId, agent.id, this.sceneId);
           existing.rig.root.position.set(existing.pos.x, existing.pos.y, existing.pos.z);
           existing.rig.root.rotation.y = existing.yaw;
           this.actorsGroup.add(existing.rig.root);
+        }
+        if (deskChanged && existing.status === 'idle') {
+          const newDesk = DESKS_3D[agent.deskSlot];
+          if (newDesk) {
+            existing.isSeated = false;
+            existing.hasCoffee = false;
+            existing.pendingSeated = true;
+            existing.pendingCoffee = false;
+            existing.pendingFacingYaw = newDesk.facingYaw;
+            existing.path = findPath3D(existing.pos, newDesk.seatPos);
+          }
         }
       } else {
         const loungePool = [LOUNGE_SPOTS_3D[1], LOUNGE_SPOTS_3D[3], LOUNGE_SPOTS_3D[2], LOUNGE_SPOTS_3D[0]];
@@ -506,6 +532,13 @@ export class OfficeEngine3D {
               actor.targetYaw = desk.facingYaw;
             }
           }
+          if (
+            this.camera &&
+            this.controls &&
+            this.camera.position.distanceTo(this.controls.target) < 7.5
+          ) {
+            this.flyToAgent(event.agentId);
+          }
         }
         break;
       }
@@ -515,6 +548,13 @@ export class OfficeEngine3D {
           actor.status = 'waiting_approval';
           actor.speechText = '¿Revisás esto?';
           actor.speechUntil = this.elapsed + 5;
+          if (
+            this.camera &&
+            this.controls &&
+            this.camera.position.distanceTo(this.controls.target) < 7.5
+          ) {
+            this.flyToAgent(event.agentId);
+          }
         }
         break;
       }
@@ -639,6 +679,7 @@ export class OfficeEngine3D {
   private rebuildCharacterRigs(): void {
     for (const actor of this.actors.values()) {
       this.actorsGroup.remove(actor.rig.root);
+      disposeObject3D(actor.rig.root);
       actor.rig = createCharacter3D(actor.config.avatarId, actor.config.id, this.sceneId);
       actor.rig.root.position.set(actor.pos.x, actor.pos.y, actor.pos.z);
       actor.rig.root.rotation.y = actor.yaw;
@@ -648,7 +689,9 @@ export class OfficeEngine3D {
 
   private rebuildDataPulses(): void {
     while (this.pulsesGroup.children.length > 0) {
-      this.pulsesGroup.remove(this.pulsesGroup.children[0]);
+      const child = this.pulsesGroup.children[0];
+      this.pulsesGroup.remove(child);
+      disposeObject3D(child, false);
     }
     this.dataPulses = [];
     const color = SCENE_STYLE_META[this.sceneId].conduitColor;
@@ -1061,4 +1104,22 @@ function samplePolyline(pts: Vec3[], t: number): Vec3 {
     target -= segLens[i];
   }
   return pts[pts.length - 1];
+}
+
+function disposeObject3D(obj: THREE.Object3D, disposeGeometry = true): void {
+  obj.traverse((child) => {
+    const mesh = child as THREE.Mesh;
+    if (disposeGeometry && mesh.geometry) {
+      mesh.geometry.dispose();
+    }
+    const mat = mesh.material;
+    if (!mat) return;
+    const mats = Array.isArray(mat) ? mat : [mat];
+    for (const m of mats) {
+      const std = m as THREE.MeshStandardMaterial;
+      std.map?.dispose();
+      std.emissiveMap?.dispose();
+      m.dispose();
+    }
+  });
 }

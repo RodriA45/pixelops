@@ -18,6 +18,7 @@ import {
 import type {
   AgentConfig,
   AvatarId,
+  DeskSlot,
   Locale,
   OfficeConfig,
   ProviderId,
@@ -105,7 +106,18 @@ export function InspectorPanel({
   useEffect(() => {
     setDraft(selectedAgent ? { ...selectedAgent } : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedId, office.id]);
+  }, [
+    selectedId,
+    office.id,
+    selectedAgent?.name,
+    selectedAgent?.role,
+    selectedAgent?.deskSlot,
+    selectedAgent?.avatarId,
+    selectedAgent?.provider,
+    selectedAgent?.model,
+    selectedAgent?.systemPrompt,
+    selectedAgent?.requireApproval,
+  ]);
 
   const activeStep = selectedAgent
     ? run?.steps.find((s) => s.agentId === selectedAgent.id)
@@ -183,11 +195,20 @@ export function InspectorPanel({
       )
     : '';
 
+  const isRunBusy = run?.status === 'running' || run?.status === 'waiting_approval';
+  const otherOccupiedSlots = new Set(
+    office.agents.filter((a) => a.id !== selectedAgent?.id).map((a) => a.deskSlot)
+  );
+  const availableDesks = ([0, 1, 2, 3, 4, 5] as DeskSlot[]).filter(
+    (slot) => !otherOccupiedSlots.has(slot)
+  );
+
   const isDraftDirty = Boolean(
     draft &&
       selectedAgent &&
       (draft.name !== selectedAgent.name ||
         draft.role !== selectedAgent.role ||
+        draft.deskSlot !== selectedAgent.deskSlot ||
         draft.avatarId !== selectedAgent.avatarId ||
         draft.provider !== selectedAgent.provider ||
         draft.model !== selectedAgent.model ||
@@ -544,7 +565,7 @@ export function InspectorPanel({
                 <div className="inline-flex items-center gap-0.5">
                   <button
                     type="button"
-                    disabled={agentOrderIdx <= 0}
+                    disabled={isRunBusy || agentOrderIdx <= 0}
                     onClick={() => onMoveAgent(selectedAgent.id, 'up')}
                     title={t(locale, 'config.moveUp')}
                     className="rounded-md p-1 transition hover:bg-[var(--surface-hover)] disabled:opacity-30"
@@ -554,7 +575,7 @@ export function InspectorPanel({
                   </button>
                   <button
                     type="button"
-                    disabled={agentOrderIdx < 0 || agentOrderIdx >= sortedAgents.length - 1}
+                    disabled={isRunBusy || agentOrderIdx < 0 || agentOrderIdx >= sortedAgents.length - 1}
                     onClick={() => onMoveAgent(selectedAgent.id, 'down')}
                     title={t(locale, 'config.moveDown')}
                     className="rounded-md p-1 transition hover:bg-[var(--surface-hover)] disabled:opacity-30"
@@ -656,6 +677,27 @@ export function InspectorPanel({
                 />
               </label>
             </div>
+
+            {/* Assigned 3D Desk Slot */}
+            <label className="block space-y-1.5">
+              <span className="block font-medium" style={{ color: 'var(--text-2)' }}>
+                {t(locale, 'hire.deskSlot')}
+              </span>
+              <select
+                value={draft.deskSlot}
+                disabled={isRunBusy}
+                onChange={(e) =>
+                  setDraft({ ...draft, deskSlot: Number(e.target.value) as DeskSlot })
+                }
+                className="app-input w-full rounded-[10px] px-2.5 py-2 text-[13px] font-medium disabled:opacity-50 sm:px-3"
+              >
+                {availableDesks.map((slot) => (
+                  <option key={slot} value={slot}>
+                    {t(locale, 'common.desk')} {slot + 1}
+                  </option>
+                ))}
+              </select>
+            </label>
 
             {/* Illustrated Avatar Portrait Picker (Matches Mockup) */}
             <div className="space-y-2">
@@ -775,8 +817,9 @@ export function InspectorPanel({
               {office.agents.length > 1 ? (
                 <button
                   type="button"
+                  disabled={isRunBusy}
                   onClick={() => onRemoveAgent(selectedAgent.id)}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-[10px] border px-3 py-2.5 text-[13px] font-medium transition hover:brightness-110 active:scale-[0.98]"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-[10px] border px-3 py-2.5 text-[13px] font-medium transition hover:brightness-110 active:scale-[0.98] disabled:opacity-45"
                   style={{
                     backgroundColor: 'var(--danger-bg)',
                     borderColor: 'var(--danger-border)',
@@ -791,9 +834,10 @@ export function InspectorPanel({
               )}
               <button
                 type="submit"
+                disabled={isRunBusy}
                 className={`${
                   isDraftDirty ? 'app-btn-primary' : 'app-btn-secondary'
-                } inline-flex items-center justify-center rounded-[10px] px-4 py-2.5 text-[13px] font-semibold`}
+                } inline-flex items-center justify-center rounded-[10px] px-4 py-2.5 text-[13px] font-semibold disabled:opacity-45`}
               >
                 {t(locale, 'config.save')}
               </button>

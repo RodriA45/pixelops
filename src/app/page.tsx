@@ -479,7 +479,7 @@ export default function HomePage() {
 
     const runner =
       mode === 'demo'
-        ? new DemoAgentRunner({ chunkDelayMs: 36, chunkSize: 7 })
+        ? new DemoAgentRunner({ chunkDelayMs: 30, chunkSize: 12 })
         : new ApiAgentRunner((provider) => keysRef.current[provider]);
 
     setActiveTab('live');
@@ -715,8 +715,11 @@ export default function HomePage() {
 
         {/* Desktop Floating Glass Inspector Drawer (Slides cleanly over right side of 3D world) */}
         <aside
-          className={`absolute bottom-4 right-4 top-16 z-20 hidden w-[410px] flex-col transition-transform duration-200 xl:w-[445px] lg:flex ${
-            drawerOpen ? 'translate-x-0' : 'pointer-events-none translate-x-[115%]'
+          aria-hidden={!drawerOpen}
+          className={`absolute bottom-4 right-4 top-16 z-20 hidden w-[410px] flex-col transition-all duration-200 xl:w-[445px] lg:flex ${
+            drawerOpen
+              ? 'visible translate-x-0 opacity-100'
+              : 'pointer-events-none invisible translate-x-[115%] opacity-0'
           }`}
         >
           <div className="relative flex h-full min-h-0 flex-col">
@@ -823,7 +826,11 @@ export default function HomePage() {
           </form>
 
           {/* macOS-Style Floating Agent Avatar Dock */}
-          <div className="app-card pointer-events-auto flex max-w-full items-center gap-1.5 overflow-x-auto rounded-[18px] px-2.5 py-2 shadow-2xl">
+          <div
+            role="region"
+            aria-label={locale === 'es' ? 'Barra de agentes' : 'Agent dock'}
+            className="app-card pointer-events-auto flex max-w-full items-center gap-1.5 overflow-x-auto rounded-[18px] px-2.5 py-2 shadow-2xl"
+          >
             {sortedAgents.map((agent) => {
               const st = getStepStatusForAgent(agent.id);
               const selected = agent.id === selectedAgentId;
