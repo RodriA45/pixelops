@@ -64,13 +64,13 @@ export const CAMERA_PRESETS: Record<CameraPresetId, CameraPreset> = {
   },
   engineering: {
     id: 'engineering',
-    position: { x: 10.8, y: 8.6, z: 9.8 },
-    target: { x: 2.6, y: 0.9, z: -1.4 },
+    position: { x: 11.4, y: 9.4, z: 10.6 },
+    target: { x: 3.0, y: 0.65, z: -1.8 },
   },
   executive: {
     id: 'executive',
-    position: { x: -1.4, y: 7.4, z: 6.4 },
-    target: { x: -6.8, y: 1.0, z: -3.6 },
+    position: { x: -1.2, y: 7.8, z: 6.8 },
+    target: { x: -6.8, y: 0.95, z: -3.6 },
   },
   lounge: {
     id: 'lounge',
@@ -82,21 +82,21 @@ export const CAMERA_PRESETS: Record<CameraPresetId, CameraPreset> = {
 export const DEPARTMENT_LABELS: DepartmentLabel3D[] = [
   {
     id: 'executive',
-    pos: { x: -6.2, y: 0.08, z: -0.5 },
+    pos: { x: -5.2, y: 0.03, z: -2.2 },
     labelEs: 'DIRECCIÓN',
     labelEn: 'EXECUTIVE',
     accent: '#f59e0b',
   },
   {
     id: 'engineering',
-    pos: { x: 3.4, y: 0.08, z: 2.65 },
+    pos: { x: 3.4, y: 0.03, z: 1.95 },
     labelEs: 'INGENIERÍA',
     labelEn: 'ENGINEERING',
     accent: '#0a84ff',
   },
   {
     id: 'lounge',
-    pos: { x: -3.8, y: 0.08, z: 7.05 },
+    pos: { x: -3.7, y: 0.03, z: 7.45 },
     labelEs: 'LOUNGE & CAFÉ',
     labelEn: 'LOUNGE & CAFE',
     accent: '#30d158',
@@ -111,7 +111,7 @@ export const DESKS_3D: Desk3DSpec[] = [
   {
     slot: 0,
     deskPos: { x: 0.2, y: 0, z: -4.2 },
-    seatPos: { x: 0.2, y: 0, z: -3.1 },
+    seatPos: { x: 0.2, y: 0, z: -3.48 },
     approachNode: 'aisle_a0',
     facingYaw: Math.PI, // looking toward -Z
     zone: 'engineering',
@@ -119,7 +119,7 @@ export const DESKS_3D: Desk3DSpec[] = [
   {
     slot: 1,
     deskPos: { x: 3.4, y: 0, z: -4.2 },
-    seatPos: { x: 3.4, y: 0, z: -3.1 },
+    seatPos: { x: 3.4, y: 0, z: -3.48 },
     approachNode: 'aisle_a1',
     facingYaw: Math.PI,
     zone: 'engineering',
@@ -127,16 +127,16 @@ export const DESKS_3D: Desk3DSpec[] = [
   {
     slot: 2,
     deskPos: { x: 6.6, y: 0, z: -4.2 },
-    seatPos: { x: 6.6, y: 0, z: -3.1 },
+    seatPos: { x: 6.6, y: 0, z: -3.48 },
     approachNode: 'aisle_a2',
     facingYaw: Math.PI,
     zone: 'engineering',
   },
-  // Row B (Front engineering pod, z = 0.2, facing -Z toward monitors)
+  // Row B (Front engineering pod, z = 0.0, facing -Z toward monitors)
   {
     slot: 3,
     deskPos: { x: 0.2, y: 0, z: 0.0 },
-    seatPos: { x: 0.2, y: 0, z: 1.1 },
+    seatPos: { x: 0.2, y: 0, z: 0.72 },
     approachNode: 'aisle_b0',
     facingYaw: Math.PI,
     zone: 'engineering',
@@ -144,7 +144,7 @@ export const DESKS_3D: Desk3DSpec[] = [
   {
     slot: 4,
     deskPos: { x: 3.4, y: 0, z: 0.0 },
-    seatPos: { x: 3.4, y: 0, z: 1.1 },
+    seatPos: { x: 3.4, y: 0, z: 0.72 },
     approachNode: 'aisle_b1',
     facingYaw: Math.PI,
     zone: 'engineering',
@@ -152,7 +152,7 @@ export const DESKS_3D: Desk3DSpec[] = [
   {
     slot: 5,
     deskPos: { x: 6.6, y: 0, z: 0.0 },
-    seatPos: { x: 6.6, y: 0, z: 1.1 },
+    seatPos: { x: 6.6, y: 0, z: 0.72 },
     approachNode: 'aisle_b2',
     facingYaw: Math.PI,
     zone: 'engineering',
@@ -169,7 +169,7 @@ export const LOUNGE_SPOTS_3D: LoungeSpot3D[] = [
   },
   {
     id: 'lounge_coffee',
-    pos: { x: -7.5, y: 0, z: 3.4 },
+    pos: { x: -9.05, y: 0, z: 3.6 },
     approachNode: 'lounge_west',
     facingYaw: -Math.PI / 2,
     activity: 'coffee',
@@ -229,7 +229,7 @@ const NAV_NODES: Record<string, NavNode3D> = {
 
   // Lounge & Coffee corridor (z = 4.0)
   lounge_mid: { id: 'lounge_mid', x: -3.6, z: 4.0 },
-  lounge_west: { id: 'lounge_west', x: -6.4, z: 3.6 },
+  lounge_west: { id: 'lounge_west', x: -7.8, z: 3.6 },
 };
 
 const NAV_EDGES: Array<[string, string]> = [
@@ -347,7 +347,7 @@ export function findPath3D(from: Vec3, to: Vec3): Vec3[] {
 /** Floor conduit polyline from Command Hub to a given desk (for glowing Corsenta-style data pulses!) */
 export function getConduitPathForDesk(slot: DeskSlot): Vec3[] {
   const desk = DESKS_3D[slot] ?? DESKS_3D[0];
-  const spineZ = slot < 3 ? -2.2 : 2.2;
+  const spineZ = slot < 3 ? -5.05 : -0.85;
   return [
     { x: COMMAND_HUB_POS.x, y: 0.035, z: COMMAND_HUB_POS.z },
     { x: COMMAND_HUB_POS.x, y: 0.035, z: spineZ },

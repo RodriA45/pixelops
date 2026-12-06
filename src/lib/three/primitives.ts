@@ -281,13 +281,13 @@ export function createWorkstation3D(
   chair.add(backrest);
 
   for (const ax of [-0.33, 0.33]) {
-    const post = new THREE.Mesh(track(new THREE.BoxGeometry(0.04, 0.22, 0.05)), legMat);
-    post.position.set(ax, 0.6, 0.05);
+    const post = new THREE.Mesh(track(new THREE.BoxGeometry(0.04, 0.19, 0.05)), legMat);
+    post.position.set(ax, 0.585, 0.05);
     const padArm = new THREE.Mesh(
       track(new RoundedBoxGeometry(0.08, 0.04, 0.34, 2, 0.015)),
       chairFabric
     );
-    padArm.position.set(ax, 0.71, 0.04);
+    padArm.position.set(ax, 0.68, 0.04);
     chair.add(post, padArm);
   }
 
@@ -611,12 +611,29 @@ export function createCurvedReceptionDesk(
   lip.position.y = 0.98;
   g.add(lip);
 
+  const monStand = new THREE.Mesh(
+    track(new THREE.CylinderGeometry(0.035, 0.05, 0.24, 8)),
+    stdMat(0x334155, 0.4, 0.5)
+  );
+  monStand.position.set(0, 1.08, 0.52);
   const mon = new THREE.Mesh(
     track(new RoundedBoxGeometry(0.66, 0.42, 0.05, 2, 0.01)),
     stdMat(0x0f172a, 0.35)
   );
   mon.position.set(0, 1.24, 0.52);
-  g.add(mon);
+  g.add(monStand, mon);
+
+  // Receptionist ergonomic chair tucked inside counter
+  const rChair = new THREE.Group();
+  rChair.position.set(0, 0, -0.35);
+  const rcStem = new THREE.Mesh(track(new THREE.CylinderGeometry(0.04, 0.24, 0.46, 10)), stdMat(0x334155, 0.4));
+  rcStem.position.y = 0.23;
+  const rcSeat = new THREE.Mesh(track(new RoundedBoxGeometry(0.5, 0.09, 0.48, 2, 0.02)), stdMat(0x1e293b, 0.55));
+  rcSeat.position.y = 0.46;
+  const rcBack = new THREE.Mesh(track(new RoundedBoxGeometry(0.48, 0.54, 0.09, 2, 0.02)), stdMat(0x1e293b, 0.55));
+  rcBack.position.set(0, 0.74, -0.21);
+  rChair.add(rcStem, rcSeat, rcBack);
+  g.add(rChair);
 
   return g;
 }
@@ -707,4 +724,121 @@ export function createGoldenRetrieverDog(ctx: PrimitiveCtx): {
   g.add(tail);
 
   return { group: g, tail };
+}
+
+export function createCoffeeBar3D(
+  ctx: PrimitiveCtx,
+  mode: 'tower' | 'studio' | 'loft'
+): THREE.Group {
+  const { track, stdMat } = ctx;
+  const isStudio = mode === 'studio';
+  const isLoft = mode === 'loft';
+  const g = new THREE.Group();
+  addContactShadow(g, ctx, 2.2, 3.8, 0.52, 0.013);
+
+  const bodyMat = stdMat(isStudio ? 0xf8fafc : isLoft ? 0x78350f : 0x5c3a21, 0.42);
+  const topMat = stdMat(isStudio ? 0xe2e8f0 : 0xd6b48c, 0.32, 0.08);
+  const chromeMat = stdMat(0xe2e8f0, 0.18, 0.85);
+  const darkMat = stdMat(0x1e293b, 0.45, 0.3);
+
+  // Main counter & overhanging counter slab
+  const counter = new THREE.Mesh(track(new RoundedBoxGeometry(1.25, 0.96, 3.2, 2, 0.04)), bodyMat);
+  counter.position.set(0, 0.48, 0);
+  counter.castShadow = true;
+  counter.receiveShadow = true;
+
+  const counterTop = new THREE.Mesh(track(new RoundedBoxGeometry(1.34, 0.07, 3.3, 2, 0.025)), topMat);
+  counterTop.position.set(0.02, 0.98, 0);
+  counterTop.castShadow = true;
+  counterTop.receiveShadow = true;
+  g.add(counter, counterTop);
+
+  // Sculpted Dual-Group Espresso Machine
+  const machGroup = new THREE.Group();
+  machGroup.position.set(0.02, 1.015, -0.35);
+
+  const dripTray = new THREE.Mesh(track(new RoundedBoxGeometry(0.64, 0.06, 0.82, 2, 0.015)), chromeMat);
+  dripTray.position.y = 0.03;
+  const machBody = new THREE.Mesh(
+    track(new RoundedBoxGeometry(0.54, 0.46, 0.78, 2, 0.04)),
+    stdMat(isStudio ? 0xdc2626 : 0xb91c1c, 0.24, 0.45)
+  );
+  machBody.position.set(-0.04, 0.26, 0);
+  machBody.castShadow = true;
+  const topPlate = new THREE.Mesh(track(new RoundedBoxGeometry(0.5, 0.04, 0.74, 2, 0.01)), chromeMat);
+  topPlate.position.set(-0.04, 0.5, 0);
+  machGroup.add(dripTray, machBody, topPlate);
+
+  // Dual chrome group heads + portafilter handles facing +X
+  for (const gz of [-0.18, 0.18]) {
+    const grp = new THREE.Mesh(track(new THREE.CylinderGeometry(0.065, 0.055, 0.11, 12)), chromeMat);
+    grp.position.set(0.24, 0.27, gz);
+    const handle = new THREE.Mesh(track(new THREE.CylinderGeometry(0.02, 0.022, 0.18, 8)), darkMat);
+    handle.rotation.z = Math.PI / 2;
+    handle.position.set(0.35, 0.23, gz);
+    machGroup.add(grp, handle);
+  }
+  const steamWand = new THREE.Mesh(track(new THREE.CylinderGeometry(0.012, 0.012, 0.18, 8)), chromeMat);
+  steamWand.position.set(0.25, 0.22, 0.32);
+  steamWand.rotation.z = -0.35;
+  machGroup.add(steamWand);
+
+  // 4 ceramic espresso cups warmed on top rail
+  const cupMat = stdMat(0xffffff, 0.22);
+  for (const [cx, cz] of [
+    [-0.1, -0.2],
+    [-0.1, 0.0],
+    [0.08, -0.18],
+    [0.08, 0.14],
+  ]) {
+    const cup = new THREE.Mesh(track(new THREE.CylinderGeometry(0.048, 0.038, 0.085, 12)), cupMat);
+    cup.position.set(cx, 0.56, cz);
+    machGroup.add(cup);
+  }
+  g.add(machGroup);
+
+  // Burr coffee grinder + bean hopper
+  const grinderBase = new THREE.Mesh(track(new RoundedBoxGeometry(0.26, 0.34, 0.26, 2, 0.02)), darkMat);
+  grinderBase.position.set(0.02, 1.18, 0.38);
+  const hopper = new THREE.Mesh(
+    track(new THREE.CylinderGeometry(0.11, 0.07, 0.22, 12)),
+    track(new THREE.MeshPhysicalMaterial({ color: 0x334155, transparent: true, opacity: 0.72, roughness: 0.15 }))
+  );
+  hopper.position.set(0.02, 1.46, 0.38);
+  g.add(grinderBase, hopper);
+
+  // Glass pastry cloche + golden croissants/pastries
+  const tray = new THREE.Mesh(track(new THREE.CylinderGeometry(0.24, 0.22, 0.04, 16)), topMat);
+  tray.position.set(0.05, 1.03, 0.95);
+  const pastryMat = stdMat(0xd97706, 0.65);
+  for (const [px, pz] of [
+    [0.02, 0.9],
+    [0.09, 1.0],
+  ]) {
+    const p = new THREE.Mesh(track(new THREE.SphereGeometry(0.065, 10, 8)), pastryMat);
+    p.scale.set(1.2, 0.75, 1.0);
+    p.position.set(px, 1.09, pz);
+    g.add(p);
+  }
+  const cloche = new THREE.Mesh(
+    track(new THREE.SphereGeometry(0.2, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2)),
+    track(new THREE.MeshPhysicalMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.36, roughness: 0.08 }))
+  );
+  cloche.position.set(0.05, 1.05, 0.95);
+  g.add(tray, cloche);
+
+  // Two cozy cafe barstools along the south end of counter
+  const stoolMat = stdMat(isStudio ? 0x38bdf8 : 0xb45309, 0.55);
+  for (const sz of [0.78, 1.32]) {
+    const sg = new THREE.Group();
+    sg.position.set(0.95, 0, sz);
+    const pole = new THREE.Mesh(track(new THREE.CylinderGeometry(0.035, 0.18, 0.62, 10)), darkMat);
+    pole.position.y = 0.31;
+    const seat = new THREE.Mesh(track(new THREE.CylinderGeometry(0.22, 0.21, 0.08, 14)), stoolMat);
+    seat.position.y = 0.64;
+    sg.add(pole, seat);
+    g.add(sg);
+  }
+
+  return g;
 }

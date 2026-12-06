@@ -762,7 +762,7 @@ export default function HomePage() {
 
         {/* Floating Bottom Command Bar + macOS Agent Dock (David Chavarin style!) */}
         <div
-          className={`pointer-events-none absolute inset-x-0 bottom-[66px] z-20 flex flex-col items-center gap-2.5 px-3 lg:bottom-4 lg:items-start lg:px-5 ${
+          className={`pointer-events-none absolute inset-x-0 bottom-[66px] z-20 flex flex-col items-center gap-2 px-2 lg:bottom-4 lg:items-start lg:px-5 ${
             mobileTab === 'office' ? 'flex' : 'hidden lg:flex'
           } ${drawerOpen ? 'lg:pr-[440px] xl:pr-[480px]' : ''}`}
         >
@@ -780,7 +780,7 @@ export default function HomePage() {
               onChange={(e) => setMissionPrompt(e.target.value)}
               placeholder={t(locale, 'canvas.missionPlaceholder')}
               disabled={isBusy}
-              className="min-w-0 flex-1 bg-transparent px-1 py-1 text-[13px] outline-none placeholder:text-[var(--muted)] disabled:opacity-60 sm:text-sm"
+              className="min-w-0 flex-1 truncate bg-transparent px-1 py-1 text-[13px] outline-none placeholder:text-[var(--muted)] focus:text-clip disabled:opacity-60 sm:text-sm"
               style={{ color: 'var(--text)' }}
             />
             <div className="flex shrink-0 items-center justify-end gap-2">
@@ -829,7 +829,7 @@ export default function HomePage() {
           <div
             role="region"
             aria-label={locale === 'es' ? 'Barra de agentes' : 'Agent dock'}
-            className="app-card pointer-events-auto flex max-w-full items-center gap-1.5 overflow-x-auto rounded-[18px] px-2.5 py-2 shadow-2xl"
+            className="app-card pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-[18px] px-1.5 py-1.5 shadow-2xl sm:gap-1.5 sm:px-2.5 sm:py-2"
           >
             {sortedAgents.map((agent) => {
               const st = getStepStatusForAgent(agent.id);
@@ -850,7 +850,7 @@ export default function HomePage() {
                   key={agent.id}
                   type="button"
                   onClick={() => handleFocusAgent(agent.id)}
-                  className="group relative flex shrink-0 items-center gap-2 rounded-[12px] border px-2.5 py-1.5 text-left transition-transform hover:-translate-y-0.5 active:scale-95"
+                  className="group relative flex shrink-0 items-center gap-1.5 rounded-[12px] border px-1.5 py-1.5 text-left transition-transform hover:-translate-y-0.5 active:scale-95 sm:gap-2 sm:px-2.5"
                   style={
                     selected
                       ? {
@@ -864,7 +864,7 @@ export default function HomePage() {
                   }
                 >
                   <span
-                    className="relative h-8 w-8 shrink-0 overflow-hidden rounded-[9px] border"
+                    className="relative h-6 w-6 shrink-0 overflow-hidden rounded-[7px] border sm:h-8 sm:w-8 sm:rounded-[9px]"
                     style={{
                       backgroundColor: AVATAR_DOCK_BG[agent.avatarId] ?? '#60a5fa',
                       borderColor: 'rgba(255,255,255,0.22)',
@@ -881,15 +881,15 @@ export default function HomePage() {
                       />
                     )}
                   </span>
-                  <div className="min-w-0 pr-1">
+                  <div className="min-w-0 pr-0.5 sm:pr-1">
                     <div
-                      className="truncate text-xs font-semibold leading-tight"
+                      className="truncate text-[11px] font-semibold leading-tight sm:text-xs"
                       style={{ color: 'var(--text)' }}
                     >
                       {agent.name}
                     </div>
                     <div
-                      className="truncate text-[10px] leading-tight"
+                      className="max-w-[54px] truncate text-[9.5px] leading-tight sm:max-w-[120px] sm:text-[10px]"
                       style={{ color: 'var(--muted)' }}
                     >
                       {agent.role}
@@ -903,7 +903,8 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => handleOpenHireModal()}
-                className="app-btn-secondary inline-flex h-11 shrink-0 items-center gap-1.5 rounded-[12px] px-3 text-xs font-semibold"
+                aria-label={t(locale, 'topbar.hireAgent')}
+                className="app-btn-secondary inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[12px] px-2 text-xs font-semibold sm:h-11 sm:px-3"
               >
                 <Plus className="h-4 w-4" style={{ color: 'var(--accent)' }} />
                 <span className="hidden sm:inline">{t(locale, 'topbar.hireShort')}</span>

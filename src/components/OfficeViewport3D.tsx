@@ -302,86 +302,54 @@ export const OfficeViewport3D = React.forwardRef<OfficeViewport3DHandle, OfficeV
           ))}
         </div>
 
-        {/* Top-Left Floating Live Office Status & Camera Presets (Corsenta / MAGMA style) */}
-        <div className="pointer-events-none absolute left-3.5 top-3.5 z-10 flex flex-wrap items-center gap-2 sm:left-5 sm:top-4">
-          <div
-            className="pointer-events-auto inline-flex items-center gap-2 rounded-[12px] border px-3 py-1.5 text-xs font-medium shadow-lg backdrop-blur-xl"
-            style={{
-              backgroundColor: 'var(--hud-bg)',
-              borderColor: 'var(--hud-border)',
-              color: 'var(--hud-text)',
-            }}
-          >
-            <span
-              className="h-2 w-2 rounded-full"
+        {/* Unified Floating Top HUD Row (Prevents Mobile 390px Status vs Style Switcher Collision) */}
+        <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex items-center justify-between gap-1.5 sm:inset-x-5 sm:top-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <div
+              className="pointer-events-auto inline-flex shrink-0 items-center gap-1.5 rounded-[12px] border px-2.5 py-1 text-[11px] font-medium shadow-lg backdrop-blur-xl sm:gap-2 sm:px-3 sm:py-1.5 sm:text-xs"
               style={{
-                backgroundColor: activeCount > 0 ? '#0a84ff' : '#30d158',
+                backgroundColor: 'var(--hud-bg)',
+                borderColor: 'var(--hud-border)',
+                color: 'var(--hud-text)',
               }}
-            />
-            <span className="font-semibold">
-              {activeCount}/{office.agents.length}{' '}
-              {locale === 'es' ? 'activos' : 'active'}
-            </span>
-          </div>
+            >
+              <span
+                className="h-2 w-2 rounded-full"
+                style={{
+                  backgroundColor: activeCount > 0 ? '#0a84ff' : '#30d158',
+                }}
+              />
+              <span className="font-semibold">
+                {activeCount}/{office.agents.length}
+                <span className="hidden sm:inline">
+                  {' '}
+                  {locale === 'es' ? 'activos' : 'active'}
+                </span>
+              </span>
+            </div>
 
-          {/* 3D Camera Zone Fly-To Buttons */}
-          <div
-            className="pointer-events-auto hidden items-center rounded-[12px] border p-0.5 text-xs shadow-lg backdrop-blur-xl md:inline-flex"
-            style={{
-              backgroundColor: 'var(--hud-bg)',
-              borderColor: 'var(--hud-border)',
-            }}
-          >
-            <span className="px-2 opacity-60" style={{ color: 'var(--hud-text)' }}>
-              <Camera className="h-3.5 w-3.5" />
-            </span>
-            {CAMERA_TABS.map((cam) => {
-              const active = activePreset === cam.id;
-              return (
-                <button
-                  key={cam.id}
-                  type="button"
-                  onClick={() => {
-                    setActivePreset(cam.id);
-                    engineRef.current?.flyToPreset(cam.id);
-                  }}
-                  className={`rounded-[9px] px-2.5 py-1 text-xs font-medium ${
-                    active ? 'font-semibold shadow-sm' : 'opacity-75 hover:opacity-100'
-                  }`}
-                  style={
-                    active
-                      ? { backgroundColor: 'var(--hud-active-bg)', color: 'var(--hud-text)' }
-                      : { color: 'var(--hud-text)' }
-                  }
-                >
-                  {locale === 'es' ? cam.labelEs : cam.labelEn}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Top-Right Floating 3D Style Switcher (Penthouse | Estudio | Maqueta) + Orbit Hint */}
-        <div className="pointer-events-none absolute right-3.5 top-3.5 z-10 flex items-center gap-2 sm:right-5 sm:top-4">
-          <div
-            className="pointer-events-auto inline-flex items-center rounded-[12px] border p-0.5 text-xs shadow-lg backdrop-blur-xl"
-            aria-label={t(locale, 'scene.label')}
-            style={{
-              backgroundColor: 'var(--hud-bg)',
-              borderColor: 'var(--hud-border)',
-            }}
-          >
-            <span className="hidden px-2 opacity-60 sm:inline" style={{ color: 'var(--hud-text)' }}>
-              <Sparkles className="h-3.5 w-3.5" />
-            </span>
-            {SCENE_LIST.map((id, idx) => {
-              const active = scene === id;
-              return (
-                <React.Fragment key={id}>
+            {/* 3D Camera Zone Fly-To Buttons */}
+            <div
+              className="pointer-events-auto hidden items-center rounded-[12px] border p-0.5 text-xs shadow-lg backdrop-blur-xl md:inline-flex"
+              style={{
+                backgroundColor: 'var(--hud-bg)',
+                borderColor: 'var(--hud-border)',
+              }}
+            >
+              <span className="px-2 opacity-60" style={{ color: 'var(--hud-text)' }}>
+                <Camera className="h-3.5 w-3.5" />
+              </span>
+              {CAMERA_TABS.map((cam) => {
+                const active = activePreset === cam.id;
+                return (
                   <button
+                    key={cam.id}
                     type="button"
-                    onClick={() => onSceneChange(id)}
-                    className={`rounded-[9px] px-3 py-1.5 text-xs font-medium ${
+                    onClick={() => {
+                      setActivePreset(cam.id);
+                      engineRef.current?.flyToPreset(cam.id);
+                    }}
+                    className={`rounded-[9px] px-2.5 py-1 text-xs font-medium ${
                       active ? 'font-semibold shadow-sm' : 'opacity-75 hover:opacity-100'
                     }`}
                     style={
@@ -390,35 +358,71 @@ export const OfficeViewport3D = React.forwardRef<OfficeViewport3DHandle, OfficeV
                         : { color: 'var(--hud-text)' }
                     }
                   >
-                    {t(locale, `scene.${id}` as I18nKey)}
+                    {locale === 'es' ? cam.labelEs : cam.labelEn}
                   </button>
-                  {idx < SCENE_LIST.length - 1 && (
-                    <span
-                      className="h-3.5 w-px opacity-25"
-                      style={{ backgroundColor: 'var(--hud-text)' }}
-                    />
-                  )}
-                </React.Fragment>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setActivePreset('overview');
-              engineRef.current?.flyToPreset('overview');
-            }}
-            title={locale === 'es' ? 'Centrar cámara 3D' : 'Reset 3D camera'}
-            className="pointer-events-auto inline-flex h-8 w-8 items-center justify-center rounded-[10px] border shadow-lg backdrop-blur-xl hover:brightness-110"
-            style={{
-              backgroundColor: 'var(--hud-bg)',
-              borderColor: 'var(--hud-border)',
-              color: 'var(--hud-text)',
-            }}
-          >
-            <Compass className="h-4 w-4" />
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <div
+              className="pointer-events-auto inline-flex items-center rounded-[12px] border p-0.5 text-[11px] shadow-lg backdrop-blur-xl sm:text-xs"
+              aria-label={t(locale, 'scene.label')}
+              style={{
+                backgroundColor: 'var(--hud-bg)',
+                borderColor: 'var(--hud-border)',
+              }}
+            >
+              <span className="hidden px-2 opacity-60 sm:inline" style={{ color: 'var(--hud-text)' }}>
+                <Sparkles className="h-3.5 w-3.5" />
+              </span>
+              {SCENE_LIST.map((id, idx) => {
+                const active = scene === id;
+                return (
+                  <React.Fragment key={id}>
+                    <button
+                      type="button"
+                      onClick={() => onSceneChange(id)}
+                      className={`rounded-[9px] px-2 py-1 text-[11px] font-medium sm:px-3 sm:py-1.5 sm:text-xs ${
+                        active ? 'font-semibold shadow-sm' : 'opacity-75 hover:opacity-100'
+                      }`}
+                      style={
+                        active
+                          ? { backgroundColor: 'var(--hud-active-bg)', color: 'var(--hud-text)' }
+                          : { color: 'var(--hud-text)' }
+                      }
+                    >
+                      {t(locale, `scene.${id}` as I18nKey)}
+                    </button>
+                    {idx < SCENE_LIST.length - 1 && (
+                      <span
+                        className="h-3 w-px opacity-25 sm:h-3.5"
+                        style={{ backgroundColor: 'var(--hud-text)' }}
+                      />
+                    )}
+                  </React.Fragment>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActivePreset('overview');
+                engineRef.current?.flyToPreset('overview');
+              }}
+              title={locale === 'es' ? 'Centrar cámara 3D' : 'Reset 3D camera'}
+              className="pointer-events-auto inline-flex h-7 w-7 items-center justify-center rounded-[10px] border shadow-lg backdrop-blur-xl hover:brightness-110 sm:h-8 sm:w-8"
+              style={{
+                backgroundColor: 'var(--hud-bg)',
+                borderColor: 'var(--hud-border)',
+                color: 'var(--hud-text)',
+              }}
+            >
+              <Compass className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            </button>
+          </div>
         </div>
       </div>
     );

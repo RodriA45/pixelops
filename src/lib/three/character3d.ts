@@ -108,6 +108,8 @@ export interface Character3DRig {
   rightArm: THREE.Group;
   leftLeg: THREE.Group;
   rightLeg: THREE.Group;
+  leftShin: THREE.Group;
+  rightShin: THREE.Group;
   coffeeCup: THREE.Group;
   folderProp: THREE.Mesh;
   selectionRing: THREE.Mesh;
@@ -191,32 +193,48 @@ export function createCharacter3D(
   const body = new THREE.Group();
   root.add(body);
 
-  // Legs pivoted at hip height (y = 0.68)
-  const makeLeg = (xOff: number) => {
-    const pivot = new THREE.Group();
-    pivot.position.set(xOff, 0.68, 0);
+  // Two-segment articulated legs (thigh at hip y=0.68, shin+shoe at knee y=-0.28)
+  const makeLeg = (xOff: number): { hip: THREE.Group; shin: THREE.Group } => {
+    const hip = new THREE.Group();
+    hip.position.set(xOff, 0.68, 0);
 
-    const legGeo = isToyBrick
-      ? new RoundedBoxGeometry(0.22, 0.56, 0.24, 2, 0.025)
-      : new RoundedBoxGeometry(0.18, 0.58, 0.21, 3, 0.045);
-    const legMesh = new THREE.Mesh(legGeo, pantsMat);
-    legMesh.position.y = -0.29;
-    legMesh.castShadow = true;
-    pivot.add(legMesh);
+    const thighGeo = isToyBrick
+      ? new RoundedBoxGeometry(0.22, 0.31, 0.23, 2, 0.025)
+      : new RoundedBoxGeometry(0.18, 0.31, 0.2, 3, 0.04);
+    const thighMesh = new THREE.Mesh(thighGeo, pantsMat);
+    thighMesh.position.y = -0.14;
+    thighMesh.castShadow = true;
+    hip.add(thighMesh);
+
+    const shin = new THREE.Group();
+    shin.position.set(0, -0.28, 0);
+    hip.add(shin);
+
+    const shinGeo = isToyBrick
+      ? new RoundedBoxGeometry(0.21, 0.3, 0.22, 2, 0.025)
+      : new RoundedBoxGeometry(0.17, 0.3, 0.19, 3, 0.035);
+    const shinMesh = new THREE.Mesh(shinGeo, pantsMat);
+    shinMesh.position.y = -0.15;
+    shinMesh.castShadow = true;
+    shin.add(shinMesh);
 
     const shoeMesh = new THREE.Mesh(
       new RoundedBoxGeometry(0.21, 0.13, 0.28, 3, 0.04),
       shoeMat
     );
-    shoeMesh.position.set(0, -0.61, 0.04);
+    shoeMesh.position.set(0, -0.33, 0.04);
     shoeMesh.castShadow = true;
-    pivot.add(shoeMesh);
+    shin.add(shoeMesh);
 
-    return pivot;
+    return { hip, shin };
   };
 
-  const leftLeg = makeLeg(-0.13);
-  const rightLeg = makeLeg(0.13);
+  const leftLegBuild = makeLeg(-0.13);
+  const rightLegBuild = makeLeg(0.13);
+  const leftLeg = leftLegBuild.hip;
+  const rightLeg = rightLegBuild.hip;
+  const leftShin = leftLegBuild.shin;
+  const rightShin = rightLegBuild.shin;
   body.add(leftLeg, rightLeg);
 
   // Waist belt bridge (especially clean for LEGO hips)
@@ -376,85 +394,97 @@ export function createCharacter3D(
     head.add(headSphere);
   }
 
-  // Optional 3D Glasses Rim (Chibi / Minifigure)
+  // Optional 3D Glasses Rim + Temple Arms (Chibi / Minifigure)
   if (pal.glasses && !isToyBrick) {
     const rimMat = mat(0x111827, 0.25, 0.5);
-    const lRim = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.012, 8, 16), rimMat);
-    lRim.position.set(-0.09, 0.27, 0.235);
-    const rRim = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.012, 8, 16), rimMat);
-    rRim.position.set(0.09, 0.27, 0.235);
-    const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.016, 0.016), rimMat);
-    bridge.position.set(0, 0.275, 0.235);
-    head.add(lRim, rRim, bridge);
+    const lRim = new THREE.Mesh(new THREE.TorusGeometry(0.056, 0.011, 8, 18), rimMat);
+    lRim.position.set(-0.088, 0.268, 0.233);
+    const rRim = new THREE.Mesh(new THREE.TorusGeometry(0.056, 0.011, 8, 18), rimMat);
+    rRim.position.set(0.088, 0.268, 0.233);
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.015, 0.015), rimMat);
+    bridge.position.set(0, 0.273, 0.233);
+    const armL = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.015, 0.18), rimMat);
+    armL.position.set(-0.242, 0.273, 0.145);
+    const armR = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.015, 0.18), rimMat);
+    armR.position.set(0.242, 0.273, 0.145);
+    head.add(lRim, rRim, bridge, armL, armR);
   }
 
   // Optional Studio Headphones on Emerald Coder
   if (pal.headphones && !isToyBrick) {
     const hpMat = mat(0x0f172a, 0.3, 0.5);
     const padMat = mat(0x38bdf8, 0.4);
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.025, 8, 24, Math.PI), hpMat);
-    band.position.y = 0.28;
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.285, 0.024, 8, 24, Math.PI), hpMat);
+    band.position.y = 0.29;
     const cupL = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.06, 12), padMat);
     cupL.rotation.z = Math.PI / 2;
-    cupL.position.set(-0.27, 0.27, 0);
+    cupL.position.set(-0.275, 0.27, 0);
     const cupR = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.06, 12), padMat);
     cupR.rotation.z = Math.PI / 2;
-    cupR.position.set(0.27, 0.27, 0);
+    cupR.position.set(0.275, 0.27, 0);
     head.add(band, cupL, cupR);
   }
 
-  // Sculpted Hairpiece cleanly covering head crown with zero yellow edge seam!
-  const hairCap = new THREE.Mesh(
-    new THREE.SphereGeometry(
-      isToyBrick ? 0.268 : 0.268,
-      20,
-      14,
-      0,
-      Math.PI * 2,
-      0,
-      Math.PI * (isToyBrick ? 0.46 : 0.45)
-    ),
-    hairMat
-  );
-  hairCap.position.y = isToyBrick ? 0.34 : 0.35;
-  hairCap.castShadow = true;
-  head.add(hairCap);
-
-  // Clean curved front swoop hairline resting smoothly atop hairCap rim
-  const swoop = new THREE.Mesh(
-    new THREE.SphereGeometry(
-      isToyBrick ? 0.27 : 0.27,
-      16,
-      8,
-      -Math.PI * 0.28,
-      Math.PI * 0.56,
-      Math.PI * 0.25,
-      Math.PI * 0.22
-    ),
-    hairMat
-  );
-  swoop.rotation.y = Math.PI / 2;
-  swoop.position.set(0, isToyBrick ? 0.34 : 0.35, 0.015);
-  head.add(swoop);
+  // Full Watertight Back-and-Sides Hair Coverage (Zero bald skulls from any 360° angle)
+  if (isToyBrick) {
+    const topCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.252, 0.256, 0.13, 24), hairMat);
+    topCyl.position.set(0, 0.41, 0);
+    topCyl.castShadow = true;
+    const topDome = new THREE.Mesh(
+      new THREE.SphereGeometry(0.252, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.46),
+      hairMat
+    );
+    topDome.position.set(0, 0.42, 0);
+    topDome.castShadow = true;
+    const backShell = new THREE.Mesh(new THREE.CylinderGeometry(0.252, 0.246, 0.3, 24), hairMat);
+    backShell.position.set(0, 0.24, -0.048);
+    backShell.castShadow = true;
+    head.add(topCyl, topDome, backShell);
+  } else {
+    const crownHair = new THREE.Mesh(
+      new RoundedBoxGeometry(0.525, 0.18, 0.495, 4, 0.085),
+      hairMat
+    );
+    crownHair.position.set(0, 0.44, 0);
+    crownHair.castShadow = true;
+    const backAndSidesHair = new THREE.Mesh(
+      new RoundedBoxGeometry(0.525, 0.37, 0.31, 4, 0.11),
+      hairMat
+    );
+    backAndSidesHair.position.set(0, 0.275, -0.095);
+    backAndSidesHair.castShadow = true;
+    const sideburnGeo = new RoundedBoxGeometry(0.06, 0.16, 0.1, 2, 0.025);
+    const sideburnL = new THREE.Mesh(sideburnGeo, hairMat);
+    sideburnL.position.set(-0.242, 0.31, 0.08);
+    const sideburnR = new THREE.Mesh(sideburnGeo, hairMat);
+    sideburnR.position.set(0.242, 0.31, 0.08);
+    head.add(crownHair, backAndSidesHair, sideburnL, sideburnR);
+  }
 
   if (pal.hairStyle === 'long' || pal.hairStyle === 'waves') {
     const backHair = new THREE.Mesh(
-      new RoundedBoxGeometry(0.49, 0.42, 0.17, 3, 0.05),
+      new RoundedBoxGeometry(0.53, 0.46, 0.19, 4, 0.07),
       hairMat
     );
-    backHair.position.set(0, 0.18, -0.15);
+    backHair.position.set(0, 0.15, -0.16);
     backHair.castShadow = true;
     head.add(backHair);
   } else if (pal.hairStyle === 'bun') {
-    const bun = new THREE.Mesh(new THREE.SphereGeometry(0.115, 14, 12), hairMat);
-    bun.position.set(0, 0.5, -0.16);
+    const bun = new THREE.Mesh(new THREE.SphereGeometry(0.125, 16, 14), hairMat);
+    bun.position.set(0, 0.55, -0.14);
     bun.castShadow = true;
-    head.add(bun);
+    const hairband = new THREE.Mesh(
+      new THREE.TorusGeometry(0.11, 0.022, 8, 16),
+      mat(pal.shirt, 0.45)
+    );
+    hairband.rotation.x = Math.PI * 0.32;
+    hairband.position.set(0, 0.5, -0.12);
+    head.add(bun, hairband);
   } else if (pal.hairStyle === 'curly') {
     for (let i = 0; i < 6; i++) {
       const puff = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), hairMat);
       const ang = (i / 6) * Math.PI * 2;
-      puff.position.set(Math.cos(ang) * 0.14, 0.5 + (i % 2) * 0.03, Math.sin(ang) * 0.13);
+      puff.position.set(Math.cos(ang) * 0.14, 0.52 + (i % 2) * 0.03, Math.sin(ang) * 0.13);
       head.add(puff);
     }
   }
@@ -471,6 +501,8 @@ export function createCharacter3D(
     rightArm,
     leftLeg,
     rightLeg,
+    leftShin,
+    rightShin,
     coffeeCup,
     folderProp,
     selectionRing,
@@ -532,8 +564,10 @@ export function updateCharacter3DPose(rig: Character3DRig, p: CharacterPoseParam
     const swing = Math.sin(walkCycle);
     rig.body.position.y = Math.abs(swing) * 0.055;
     rig.body.rotation.x = 0.06;
-    rig.leftLeg.rotation.x = swing * 0.65;
-    rig.rightLeg.rotation.x = -swing * 0.65;
+    rig.leftLeg.rotation.x = swing * 0.62;
+    rig.rightLeg.rotation.x = -swing * 0.62;
+    rig.leftShin.rotation.x = Math.max(0, -swing) * 0.55;
+    rig.rightShin.rotation.x = Math.max(0, swing) * 0.55;
 
     rig.leftArm.rotation.x = -swing * 0.52;
     rig.rightArm.rotation.x = status === 'handoff' ? -0.95 : swing * 0.52;
@@ -542,29 +576,31 @@ export function updateCharacter3DPose(rig: Character3DRig, p: CharacterPoseParam
     rig.head.rotation.y = Math.sin(walkCycle * 0.5) * 0.08;
     rig.head.rotation.x = 0;
   } else if (isSeated) {
-    rig.body.position.y = -0.22;
-    rig.leftLeg.rotation.x = -Math.PI * 0.46;
-    rig.rightLeg.rotation.x = -Math.PI * 0.46;
+    rig.body.position.y = -0.12;
+    rig.leftLeg.rotation.x = -Math.PI * 0.48;
+    rig.rightLeg.rotation.x = -Math.PI * 0.48;
+    rig.leftShin.rotation.x = Math.PI * 0.48;
+    rig.rightShin.rotation.x = Math.PI * 0.48;
 
     if (status === 'working') {
-      rig.body.rotation.x = 0.11;
+      rig.body.rotation.x = 0.1;
       const t = elapsed * 16 + phaseOffset;
-      rig.leftArm.rotation.x = -1.12 + Math.sin(t) * 0.14;
-      rig.rightArm.rotation.x = -1.12 + Math.cos(t * 1.15) * 0.14;
+      rig.leftArm.rotation.x = -1.08 + Math.sin(t) * 0.13;
+      rig.rightArm.rotation.x = -1.08 + Math.cos(t * 1.15) * 0.13;
       rig.leftArm.rotation.z = -0.14;
       rig.rightArm.rotation.z = 0.14;
       rig.head.rotation.y = Math.sin(elapsed * 1.8 + phaseOffset) * 0.22;
       rig.head.rotation.x = 0.08 + Math.sin(t * 0.25) * 0.04;
     } else if (status === 'waiting_approval') {
       rig.body.rotation.x = 0.04;
-      rig.leftArm.rotation.x = -0.85;
+      rig.leftArm.rotation.x = -0.92;
       rig.rightArm.rotation.x = -2.1 + Math.sin(elapsed * 4) * 0.18;
       rig.leftArm.rotation.z = 0.05;
       rig.rightArm.rotation.z = -0.2;
       rig.head.rotation.y = Math.sin(elapsed * 2.2) * 0.22;
       rig.head.rotation.x = -0.08;
     } else if (status === 'completed') {
-      rig.body.position.y = -0.2 + Math.abs(Math.sin(elapsed * 8)) * 0.08;
+      rig.body.position.y = -0.11 + Math.abs(Math.sin(elapsed * 8)) * 0.06;
       rig.body.rotation.x = 0;
       rig.leftArm.rotation.x = -2.4;
       rig.rightArm.rotation.x = -2.4;
@@ -573,13 +609,14 @@ export function updateCharacter3DPose(rig: Character3DRig, p: CharacterPoseParam
       rig.head.rotation.y = 0;
       rig.head.rotation.x = -0.1;
     } else {
-      rig.body.rotation.x = 0.04;
-      rig.leftArm.rotation.x = -0.78;
-      rig.rightArm.rotation.x = -0.78;
-      rig.leftArm.rotation.z = -0.08;
-      rig.rightArm.rotation.z = 0.08;
+      rig.body.rotation.x = 0.06;
+      const micro = Math.sin(elapsed * 5.2 + phaseOffset) * 0.04;
+      rig.leftArm.rotation.x = -0.96 + micro;
+      rig.rightArm.rotation.x = -0.96 - micro;
+      rig.leftArm.rotation.z = -0.1;
+      rig.rightArm.rotation.z = 0.1;
       rig.head.rotation.y = Math.sin(elapsed * 0.9 + phaseOffset) * 0.18;
-      rig.head.rotation.x = 0.03;
+      rig.head.rotation.x = 0.04;
     }
   } else {
     const breathe = Math.sin(elapsed * 2.1 + phaseOffset);
@@ -587,6 +624,8 @@ export function updateCharacter3DPose(rig: Character3DRig, p: CharacterPoseParam
     rig.body.rotation.x = 0;
     rig.leftLeg.rotation.x = 0;
     rig.rightLeg.rotation.x = 0;
+    rig.leftShin.rotation.x = 0;
+    rig.rightShin.rotation.x = 0;
     rig.leftArm.rotation.x = 0.04;
     rig.leftArm.rotation.z = 0.08;
     rig.rightArm.rotation.z = -0.08;

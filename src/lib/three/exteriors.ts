@@ -42,20 +42,20 @@ export function buildStudioCampusExterior(
   courtyard.receiveShadow = true;
   root.add(courtyard);
 
-  const westWalk = new THREE.Mesh(track(new THREE.BoxGeometry(6.5, 0.1, 3.4)), stoneMat);
-  westWalk.position.set(-16.5, -1.19, 3.0);
+  const westWalk = new THREE.Mesh(track(new THREE.BoxGeometry(9.6, 0.1, 3.4)), stoneMat);
+  westWalk.position.set(-18.0, -1.19, 3.0);
   const southWalk = new THREE.Mesh(track(new THREE.BoxGeometry(3.6, 0.1, 8.0)), stoneMat);
   southWalk.position.set(3.8, -1.19, 13.0);
   const northWalk = new THREE.Mesh(track(new THREE.BoxGeometry(3.6, 0.1, 9.0)), stoneMat);
   northWalk.position.set(0, -1.19, -15.5);
   root.add(westWalk, southWalk, northWalk);
 
-  // 3. Campus Ring Boulevard, Crosswalks & 3 Stylized EV Cars
+  // 3. Campus Ring Boulevard, Crosswalks & 4 Stylized EV Cars
   const roadMat = stdMat(isDark ? 0x161d29 : 0x2a3342, 0.85, 0.05);
   const stripeMat = stdMat(0xf8fafc, 0.5);
 
   const westRoad = new THREE.Mesh(track(new THREE.BoxGeometry(4.4, 0.08, 76)), roadMat);
-  westRoad.position.set(-17.8, -1.18, 0);
+  westRoad.position.set(-21.8, -1.18, 0);
   westRoad.receiveShadow = true;
   const southRoad = new THREE.Mesh(track(new THREE.BoxGeometry(84, 0.08, 4.4)), roadMat);
   southRoad.position.set(0, -1.18, 14.0);
@@ -66,10 +66,10 @@ export function buildStudioCampusExterior(
   for (let d = -26; d <= 26; d += 3.2) {
     if (d < 10 || d > 16) {
       const dashW = new THREE.Mesh(track(new THREE.BoxGeometry(0.14, 0.09, 1.5)), stripeMat);
-      dashW.position.set(-17.8, -1.175, d);
+      dashW.position.set(-21.8, -1.175, d);
       root.add(dashW);
     }
-    if (d < -20 || d > -15) {
+    if (d < -24 || d > -19) {
       const dashS = new THREE.Mesh(track(new THREE.BoxGeometry(1.5, 0.09, 0.14)), stripeMat);
       dashS.position.set(d, -1.175, 14.0);
       root.add(dashS);
@@ -80,7 +80,7 @@ export function buildStudioCampusExterior(
     const zStripe = new THREE.Mesh(track(new THREE.BoxGeometry(0.45, 0.09, 2.2)), stripeMat);
     zStripe.position.set(3.8 + ci * 0.72, -1.175, 14.0);
     const wStripe = new THREE.Mesh(track(new THREE.BoxGeometry(2.2, 0.09, 0.45)), stripeMat);
-    wStripe.position.set(-17.8, -1.175, 3.0 + ci * 0.72);
+    wStripe.position.set(-21.8, -1.175, 3.0 + ci * 0.72);
     root.add(zStripe, wStripe);
   }
 
@@ -127,26 +127,27 @@ export function buildStudioCampusExterior(
     cg.add(body, cabin);
     root.add(cg);
   };
-  addEvCar(-18.7, -3.5, 0, 0xf8fafc);
-  addEvCar(-16.9, 8.2, Math.PI, 0x38bdf8);
+  addEvCar(-22.6, -2.8, 0, 0xf8fafc);
+  addEvCar(-21.0, 7.6, Math.PI, 0x38bdf8);
   addEvCar(9.5, 14.9, -Math.PI / 2, 0xfb7185);
+  addEvCar(-8.2, 14.9, Math.PI / 2, 0x34d399);
 
   // 4. Tranquil Koi Reflecting Pond + Benches (top-left of overview!)
   const pondBorder = new THREE.Mesh(
     track(new THREE.CylinderGeometry(3.4, 3.6, 0.16, 28)),
     stoneMat
   );
-  pondBorder.position.set(-17.8, -1.16, -12.6);
+  pondBorder.position.set(-21.8, -1.16, -14.2);
   const water = new THREE.Mesh(
     track(new THREE.CylinderGeometry(3.05, 3.05, 0.18, 28)),
     stdMat(isDark ? 0x0c4a6e : 0x38bdf8, 0.08, 0.35)
   );
-  water.position.set(-17.8, -1.14, -12.6);
+  water.position.set(-21.8, -1.14, -14.2);
   root.add(pondBorder, water);
   for (const [sx, sz] of [
-    [-18.4, -13.1],
-    [-17.3, -12.4],
-    [-16.6, -11.9],
+    [-22.4, -14.7],
+    [-21.3, -14.0],
+    [-20.6, -13.5],
   ]) {
     const step = new THREE.Mesh(track(new THREE.CylinderGeometry(0.32, 0.36, 0.12, 10)), stoneMat);
     step.position.set(sx, -1.03, sz);
@@ -219,8 +220,8 @@ export function buildStudioCampusExterior(
   };
 
   const trees: Array<[number, number, number, boolean]> = [
-    [-14.2, -11.4, 1.15, true],
-    [-21.2, -16.0, 1.25, false],
+    [-16.2, -12.2, 1.15, true],
+    [-26.2, -16.8, 1.25, false],
     [-9.4, -12.6, 1.05, false],
     [4.4, -12.6, 1.1, true],
     [14.4, -11.2, 1.2, false],
@@ -229,10 +230,10 @@ export function buildStudioCampusExterior(
     [15.4, 10.6, 1.1, true],
     [10.2, 17.8, 1.2, false],
     [-3.2, 17.6, 1.1, false],
-    [-14.5, 11.4, 1.08, true],
-    [-21.4, 11.2, 1.22, false],
-    [-22.2, 2.5, 1.18, true],
-    [-21.8, -7.2, 1.12, false],
+    [-16.5, 11.4, 1.08, true],
+    [-25.8, 11.2, 1.22, false],
+    [-26.2, 2.5, 1.18, true],
+    [-25.8, -7.2, 1.12, false],
   ];
   for (const [tx, tz, sc, sak] of trees) {
     addParkTree(tx, tz, sc, sak);

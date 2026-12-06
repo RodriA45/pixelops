@@ -642,14 +642,23 @@ export function createDiplomaTexture(): THREE.CanvasTexture {
 export function createFloorStencilTexture(label: string, accent: string): THREE.CanvasTexture {
   const [c, ctx] = makeCanvas(512, 96);
   ctx.clearRect(0, 0, 512, 96);
+
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+  ctx.beginPath();
+  ctx.roundRect(8, 14, 496, 68, 34);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
   ctx.fillStyle = accent;
   ctx.beginPath();
-  ctx.roundRect(14, 40, 42, 14, 7);
+  ctx.roundRect(28, 41, 42, 14, 7);
   ctx.fill();
-  ctx.font = '800 38px -apple-system, BlinkMacSystemFont, sans-serif';
-  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 34px -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.fillStyle = '#f8fafc';
   ctx.textBaseline = 'middle';
-  ctx.fillText(label, 72, 48);
+  ctx.fillText(label, 86, 48);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;

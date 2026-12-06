@@ -48,15 +48,15 @@
   --bg: #f3f5f8;
   --bg-radial: radial-gradient(circle at 20% 0%, rgba(0, 122, 255, 0.07), transparent 46%),
                radial-gradient(circle at 85% 12%, rgba(99, 102, 241, 0.05), transparent 42%);
-  --surface: rgba(255, 255, 255, 0.90);
+  --surface: rgba(255, 255, 255, 0.96);
   --surface-solid: #ffffff;
-  --surface-2: #f1f5f9;
-  --surface-hover: #e6ecf4;
+  --surface-2: #eef2f7;
+  --surface-hover: #e2e8f0;
   --seg-track: #e9eef5;
   --seg-thumb: #ffffff;
   --seg-thumb-shadow: 0 2px 6px rgba(15, 23, 42, 0.09), 0 0.5px 1px rgba(15, 23, 42, 0.06);
-  --border: rgba(15, 23, 42, 0.09);
-  --border-strong: rgba(15, 23, 42, 0.17);
+  --border: rgba(15, 23, 42, 0.16);
+  --border-strong: rgba(15, 23, 42, 0.28);
   --text: #0f172a;
   --text-2: #334155;
   --muted: #64748b;

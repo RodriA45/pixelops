@@ -16,7 +16,6 @@ import type {
 import {
   CAMERA_PRESETS,
   DESKS_3D,
-  LOUNGE_SPOTS_3D,
   SCENE_STYLE_META,
   findPath3D,
   getConduitPathForDesk,
@@ -221,7 +220,7 @@ export class OfficeEngine3D {
     controls.maxPolarAngle = Math.PI * 0.46;
     controls.minPolarAngle = Math.PI * 0.14;
     controls.minDistance = 2.6;
-    controls.maxDistance = 42;
+    controls.maxDistance = 35;
     controls.addEventListener('start', () => {
       // Yield flight immediately whenever the user grabs the 3D camera manually
       this.cameraFlight = null;
@@ -368,29 +367,34 @@ export class OfficeEngine3D {
 
   /**
    * Smoothly fly the 3D camera directly to frame the agent's FACE & keyboard
-   * from an unobstructed front-3/4 angle (David Chavarin / IA no Seu Tempo style!).
+   * from an unobstructed open-side front-3/4 angle.
    */
   flyToAgent(agentId: string, immediate = false): void {
     const actor = this.actors.get(agentId);
     if (!actor || !this.camera || !this.controls) return;
 
-    const fx = Math.sin(actor.yaw);
-    const fz = Math.cos(actor.yaw);
-    const rx = Math.cos(actor.yaw);
-    const rz = -Math.sin(actor.yaw);
+    const focusPos = actor.path.length > 0 ? actor.path[actor.path.length - 1] : actor.pos;
+    const focusYaw = actor.path.length > 0 ? actor.pendingFacingYaw : actor.yaw;
+    const willBeSeated = actor.path.length > 0 ? actor.pendingSeated : actor.isSeated;
 
-    const targetY = actor.isSeated ? 1.18 : 1.32;
+    const fx = Math.sin(focusYaw);
+    const fz = Math.cos(focusYaw);
+    const rx = Math.cos(focusYaw);
+    const rz = -Math.sin(focusYaw);
+
+    const targetY = willBeSeated ? 1.18 : 1.32;
     const endTarget = new THREE.Vector3(
-      actor.pos.x + fx * (actor.isSeated ? 0.14 : 0),
+      focusPos.x + fx * (willBeSeated ? 0.14 : 0),
       targetY,
-      actor.pos.z + fz * (actor.isSeated ? 0.14 : 0)
+      focusPos.z + fz * (willBeSeated ? 0.14 : 0)
     );
-    const fwdDist = actor.isSeated ? 2.75 : 3.2;
-    const sideDist = actor.isSeated ? 2.25 : 1.75;
+    const fwdDist = willBeSeated ? 2.65 : 3.2;
+    const sideDist = willBeSeated ? 2.25 : 1.75;
+    // Subtract rx/rz side vector so facing -Z (yaw=PI) orbits onto the open +X bullpen side, clear of x=-3.2 wall
     const endPos = new THREE.Vector3(
-      actor.pos.x + fx * fwdDist + rx * sideDist,
-      targetY + (actor.isSeated ? 1.28 : 1.08),
-      actor.pos.z + fz * fwdDist + rz * sideDist
+      THREE.MathUtils.clamp(focusPos.x + fx * fwdDist - rx * sideDist, -10.2, 10.8),
+      targetY + (willBeSeated ? 1.24 : 1.08),
+      THREE.MathUtils.clamp(focusPos.z + fz * fwdDist - rz * sideDist, -7.2, 10.8)
     );
 
     if (immediate) {
@@ -447,12 +451,9 @@ export class OfficeEngine3D {
           }
         }
       } else {
-        const loungePool = [LOUNGE_SPOTS_3D[1], LOUNGE_SPOTS_3D[3], LOUNGE_SPOTS_3D[2], LOUNGE_SPOTS_3D[0]];
         const desk = DESKS_3D[agent.deskSlot] ?? DESKS_3D[0];
-        const lounge = loungePool[(idx - 2 + loungePool.length) % loungePool.length];
-        const startAtDesk = idx < 2;
-        const pos = startAtDesk ? { ...desk.seatPos } : { ...lounge.pos };
-        const yaw = startAtDesk ? desk.facingYaw : lounge.facingYaw;
+        const pos = { ...desk.seatPos };
+        const yaw = desk.facingYaw;
 
         const rig = createCharacter3D(agent.avatarId, agent.id, this.sceneId);
         rig.root.position.set(pos.x, pos.y, pos.z);
@@ -468,15 +469,15 @@ export class OfficeEngine3D {
           targetYaw: yaw,
           path: [],
           walkCycle: idx * 1.4,
-          isSeated: startAtDesk || Boolean(lounge.seated),
-          hasCoffee: !startAtDesk && lounge.activity === 'coffee',
-          pendingSeated: startAtDesk || Boolean(lounge.seated),
-          pendingCoffee: !startAtDesk && lounge.activity === 'coffee',
+          isSeated: true,
+          hasCoffee: false,
+          pendingSeated: true,
+          pendingCoffee: false,
           pendingFacingYaw: yaw,
           speechText: null,
           speechUntil: 0,
           completedFlashUntil: 0,
-          nextIdleMoveAt: this.elapsed + 4 + idx * 4,
+          nextIdleMoveAt: Infinity,
           phaseOffset: idx * 1.9,
         });
       }
@@ -499,15 +500,26 @@ export class OfficeEngine3D {
         const actor = this.actors.get(event.agentId);
         const desk = DESKS_3D[event.deskSlot];
         if (actor && desk) {
-          actor.status = 'walking_to_desk';
-          actor.isSeated = false;
-          actor.hasCoffee = false;
-          actor.pendingSeated = true;
-          actor.pendingCoffee = false;
-          actor.pendingFacingYaw = desk.facingYaw;
-          actor.speechText = 'En camino...';
-          actor.speechUntil = this.elapsed + 2.2;
-          actor.path = findPath3D(actor.pos, desk.seatPos);
+          const dist = Math.hypot(actor.pos.x - desk.seatPos.x, actor.pos.z - desk.seatPos.z);
+          if (dist <= 0.25) {
+            actor.pos = { ...desk.seatPos };
+            actor.path = [];
+            actor.isSeated = true;
+            actor.hasCoffee = false;
+            actor.targetYaw = desk.facingYaw;
+            actor.speechText = 'Iniciando...';
+            actor.speechUntil = this.elapsed + 1.4;
+          } else {
+            actor.status = 'walking_to_desk';
+            actor.isSeated = false;
+            actor.hasCoffee = false;
+            actor.pendingSeated = true;
+            actor.pendingCoffee = false;
+            actor.pendingFacingYaw = desk.facingYaw;
+            actor.speechText = 'En camino...';
+            actor.speechUntil = this.elapsed + 2.2;
+            actor.path = findPath3D(actor.pos, desk.seatPos);
+          }
         }
         break;
       }
@@ -571,7 +583,8 @@ export class OfficeEngine3D {
       case 'agent_handoff': {
         const fromActor = this.actors.get(event.fromAgentId);
         const targetDesk = DESKS_3D[event.toDeskSlot];
-        if (fromActor && targetDesk) {
+        const ownDesk = fromActor ? (DESKS_3D[fromActor.config.deskSlot] ?? DESKS_3D[0]) : undefined;
+        if (fromActor && targetDesk && ownDesk) {
           fromActor.status = 'handoff';
           fromActor.isSeated = false;
           fromActor.hasCoffee = false;
@@ -580,14 +593,13 @@ export class OfficeEngine3D {
           const standNextToTarget: Vec3 = {
             x: targetDesk.seatPos.x,
             y: 0,
-            z: targetDesk.seatPos.z + 1.0,
+            z: targetDesk.seatPos.z + 1.25,
           };
-          const lounge = LOUNGE_SPOTS_3D[fromActor.config.deskSlot % LOUNGE_SPOTS_3D.length];
-          fromActor.pendingSeated = Boolean(lounge.seated);
-          fromActor.pendingCoffee = lounge.activity === 'coffee';
-          fromActor.pendingFacingYaw = lounge.facingYaw;
+          fromActor.pendingSeated = true;
+          fromActor.pendingCoffee = false;
+          fromActor.pendingFacingYaw = ownDesk.facingYaw;
           const p1 = findPath3D(fromActor.pos, standNextToTarget);
-          const p2 = findPath3D(standNextToTarget, lounge.pos);
+          const p2 = findPath3D(standNextToTarget, ownDesk.seatPos);
           fromActor.path = [...p1, ...p2];
           this.spawnBurstPulse(event.toDeskSlot, 0x0a84ff);
         }
@@ -604,17 +616,23 @@ export class OfficeEngine3D {
       }
       case 'run_completed':
       case 'run_cancelled': {
-        let idx = 0;
         for (const actor of this.actors.values()) {
           if (event.type === 'run_cancelled') actor.status = 'idle';
-          const lounge = LOUNGE_SPOTS_3D[idx % LOUNGE_SPOTS_3D.length];
-          actor.isSeated = false;
-          actor.pendingSeated = Boolean(lounge.seated);
-          actor.pendingCoffee = lounge.activity === 'coffee';
-          actor.pendingFacingYaw = lounge.facingYaw;
-          actor.path = findPath3D(actor.pos, lounge.pos);
-          actor.nextIdleMoveAt = this.elapsed + 12 + idx * 4;
-          idx++;
+          const ownDesk = DESKS_3D[actor.config.deskSlot] ?? DESKS_3D[0];
+          const dist = Math.hypot(actor.pos.x - ownDesk.seatPos.x, actor.pos.z - ownDesk.seatPos.z);
+          if (dist > 0.25) {
+            actor.isSeated = false;
+            actor.hasCoffee = false;
+            actor.pendingSeated = true;
+            actor.pendingCoffee = false;
+            actor.pendingFacingYaw = ownDesk.facingYaw;
+            actor.path = findPath3D(actor.pos, ownDesk.seatPos);
+          } else {
+            actor.pos = { ...ownDesk.seatPos };
+            actor.path = [];
+            actor.isSeated = true;
+            actor.targetYaw = ownDesk.facingYaw;
+          }
         }
         break;
       }
@@ -845,29 +863,6 @@ export class OfficeEngine3D {
           actor.pos.z += (dz / dist) * step;
           actor.walkCycle += step * 5.2;
         }
-      } else if (actor.status === 'idle' && this.elapsed >= actor.nextIdleMoveAt) {
-        // Only stroll if not currently working at desk 0 initial seat? Allow everyone idle (except seat 0 when selected) to stroll!
-        const isInitialDesk0 = actor.config.deskSlot === 0 && actor.isSeated;
-        if (!isInitialDesk0) {
-          const free = LOUNGE_SPOTS_3D.filter((spot) => {
-            if (Math.hypot(spot.pos.x - actor.pos.x, spot.pos.z - actor.pos.z) < 1.2) return false;
-            for (const other of this.actors.values()) {
-              if (other.config.id === actor.config.id) continue;
-              if (Math.hypot(spot.pos.x - other.pos.x, spot.pos.z - other.pos.z) < 1.2) return false;
-            }
-            return true;
-          });
-          if (free.length > 0) {
-            const pick = free[Math.floor((this.elapsed * 5 + actor.phaseOffset) % free.length)];
-            actor.isSeated = false;
-            actor.hasCoffee = false;
-            actor.pendingSeated = Boolean(pick.seated);
-            actor.pendingCoffee = pick.activity === 'coffee';
-            actor.pendingFacingYaw = pick.facingYaw;
-            actor.path = findPath3D(actor.pos, pick.pos);
-          }
-        }
-        actor.nextIdleMoveAt = this.elapsed + 12 + ((actor.phaseOffset * 3.3) % 9);
       }
 
       // Smooth shortest-angle yaw interpolation

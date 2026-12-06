@@ -25,6 +25,7 @@ import {
   createBookshelf,
   createBrickWall,
   createCafeBistroTable,
+  createCoffeeBar3D,
   createCurvedReceptionDesk,
   createGlassPartition,
   createGoldenRetrieverDog,
@@ -205,7 +206,9 @@ export function buildOfficeWorld3D(sceneId: SceneId, theme: ThemeMode): BuiltWor
     const cityBuildings: Array<[number, number, number, number, number]> = [
       [-28, -25, 10, 32, 10],
       [-15, -28, 10, 38, 9],
+      [-6, -24, 9, 21, 9],
       [-1, -30, 12, 42, 10],
+      [6, -25, 9, 23, 9],
       [14, -27, 10, 35, 9],
       [27, -23, 10, 31, 10],
       [-29, -9, 10, 26, 10],
@@ -251,18 +254,6 @@ export function buildOfficeWorld3D(sceneId: SceneId, theme: ThemeMode): BuiltWor
         beacon.position.set(bx + bw * 0.25, topY + 1.4, bz);
         root.add(beacon);
       }
-    }
-
-    // Lush stylized rooftop park canopy along back North horizon
-    for (let i = 0; i < 14; i++) {
-      const tx = -20 + (i % 7) * 6.4;
-      const tz = i < 7 ? -13.5 : -17.5;
-      const foliage = new THREE.Mesh(
-        track(new THREE.DodecahedronGeometry(1.6 + (i % 3) * 0.28, 1)),
-        stdMat(i % 2 === 0 ? 0x15803d : 0x22c55e, 0.8)
-      );
-      foliage.position.set(tx, -2.9 + (i % 2) * 0.65, tz);
-      root.add(foliage);
     }
   } else {
     // Clean architectural plinth base for Studio & Maqueta
@@ -315,27 +306,50 @@ export function buildOfficeWorld3D(sceneId: SceneId, theme: ThemeMode): BuiltWor
     root.add(createBrickWall(pCtx, { x: 0, z: 8.35, w: 24.0, h: 0.68, d: 0.36, wallMat, studMat }));
     root.add(createBrickWall(pCtx, { x: 11.85, z: 0, w: 0.36, h: 0.68, d: 17.0, wallMat, studMat }));
 
-    // Interior Michael's Executive Office brick walls + interior window + open wooden door!
-    root.add(createBrickWall(pCtx, { x: -3.2, z: -5.85, w: 0.34, h: 2.55, d: 4.8, wallMat, studMat }));
+    // Interior Michael's Executive Office brick cutaway walls + transparent interior window + hinged wooden door!
+    root.add(createBrickWall(pCtx, { x: -3.2, y: 0, z: -5.85, w: 0.34, h: 0.95, d: 4.8, wallMat, studMat }));
+    root.add(createBrickWall(pCtx, { x: -3.2, y: 0.95, z: -7.65, w: 0.34, h: 1.2, d: 1.2, wallMat, studMat }));
+    root.add(createBrickWall(pCtx, { x: -3.2, y: 0.95, z: -3.95, w: 0.34, h: 1.2, d: 1.0, wallMat, studMat }));
+    root.add(createBrickWall(pCtx, { x: -3.2, y: 2.15, z: -5.85, w: 0.34, h: 0.4, d: 4.8, wallMat, studMat }));
     root.add(createBrickWall(pCtx, { x: -7.5, z: -1.2, w: 8.6, h: 1.15, d: 0.34, wallMat, studMat }));
 
-    // Swung-open brown LEGO door leaf into Michael's Office
+    // Hinged door jamb + swung-open brown LEGO door leaf into Michael's Office
+    const jambPost = new THREE.Mesh(
+      track(new RoundedBoxGeometry(0.36, 2.32, 0.14, 2, 0.02)),
+      stdMat(0x52525b, 0.4)
+    );
+    jambPost.position.set(-3.2, 1.16, -3.45);
+    root.add(jambPost);
+
+    const doorHinge = new THREE.Group();
+    doorHinge.position.set(-3.2, 0, -3.45);
+    doorHinge.rotation.y = -0.72;
     const openDoor = new THREE.Mesh(
-      track(new RoundedBoxGeometry(0.1, 2.2, 1.35, 2, 0.02)),
+      track(new RoundedBoxGeometry(0.1, 2.2, 1.26, 2, 0.02)),
       stdMat(0x78350f, 0.38)
     );
-    openDoor.position.set(-2.65, 1.1, -2.55);
-    openDoor.rotation.y = 0.65;
+    openDoor.position.set(0, 1.1, 0.64);
     openDoor.castShadow = true;
-    root.add(openDoor);
-
-    // Classic Black-Framed Window in Michael's Partition looking onto bullpen
-    const innerWin = new THREE.Mesh(
-      track(new THREE.BoxGeometry(0.14, 1.2, 2.2)),
-      glassMat
+    const knob = new THREE.Mesh(
+      track(new THREE.CylinderGeometry(0.045, 0.045, 0.14, 10)),
+      stdMat(0xf59e0b, 0.25, 0.6)
     );
-    innerWin.position.set(-3.2, 1.55, -5.8);
-    root.add(innerWin);
+    knob.rotation.z = Math.PI / 2;
+    knob.position.set(0, 1.02, 1.12);
+    doorHinge.add(openDoor, knob);
+    root.add(doorHinge);
+
+    // Classic Black-Framed Transparent Window in Michael's Partition looking onto bullpen
+    const innerWinGroup = new THREE.Group();
+    innerWinGroup.position.set(-3.2, 1.55, -5.75);
+    const innerWin = new THREE.Mesh(track(new THREE.BoxGeometry(0.08, 1.14, 2.52)), glassMat);
+    const topF = new THREE.Mesh(track(new THREE.BoxGeometry(0.36, 0.08, 2.62)), frameMat);
+    topF.position.y = 0.59;
+    const botF = new THREE.Mesh(track(new THREE.BoxGeometry(0.36, 0.08, 2.62)), frameMat);
+    botF.position.y = -0.59;
+    const midMullion = new THREE.Mesh(track(new THREE.BoxGeometry(0.16, 1.16, 0.07)), frameMat);
+    innerWinGroup.add(innerWin, topF, botF, midMullion);
+    root.add(innerWinGroup);
 
     // Bold Black LEGO Wall Plaque (`PIXELOPS · AI AGENT HQ`) — Dunder Mifflin homage!
     const brickSignTex = track(
@@ -436,9 +450,6 @@ export function buildOfficeWorld3D(sceneId: SceneId, theme: ThemeMode): BuiltWor
         h: 2.75,
         glassMat,
         frameMat,
-        headerBanner: isStudio
-          ? { title: 'DIRECCIÓN', subtitle: 'Estrategia & Revisión', dir: 'z' }
-          : undefined,
       }),
       createGlassPartition(pCtx, {
         x: -7.5,
@@ -452,16 +463,38 @@ export function buildOfficeWorld3D(sceneId: SceneId, theme: ThemeMode): BuiltWor
     );
 
     if (isStudio) {
-      // Kien Tran crisp header banner mounted cleanly on North Wall beside KPI screen
+      // Kien Tran crisp header banners with solid 3D backing plates (clean from every 360° angle)
       const studioWallTex = track(
         createWallBannerTexture('INGENIERÍA & IA', '6 Estaciones Activas · Studio', 'studio_header')
       );
+      const studioWallBack = new THREE.Mesh(
+        track(new RoundedBoxGeometry(4.06, 1.14, 0.08, 2, 0.04)),
+        stdMat(0xf8fafc, 0.35)
+      );
+      studioWallBack.position.set(-0.9, 2.35, -8.16);
       const studioWallSign = new THREE.Mesh(
         track(new THREE.PlaneGeometry(4.0, 1.1)),
         track(new THREE.MeshBasicMaterial({ map: studioWallTex, transparent: true }))
       );
-      studioWallSign.position.set(-1.1, 2.35, -8.14);
-      root.add(studioWallSign);
+      studioWallSign.position.set(-0.9, 2.35, -8.11);
+      root.add(studioWallBack, studioWallSign);
+
+      const execWallTex = track(
+        createWallBannerTexture('DIRECCIÓN', 'Estrategia & Revisión', 'studio_header')
+      );
+      const execWallBack = new THREE.Mesh(
+        track(new RoundedBoxGeometry(3.26, 0.96, 0.08, 2, 0.04)),
+        stdMat(0xf8fafc, 0.35)
+      );
+      execWallBack.rotation.y = Math.PI / 2;
+      execWallBack.position.set(-11.66, 2.55, -4.6);
+      const execWallSign = new THREE.Mesh(
+        track(new THREE.PlaneGeometry(3.2, 0.92)),
+        track(new THREE.MeshBasicMaterial({ map: execWallTex, transparent: true }))
+      );
+      execWallSign.rotation.y = Math.PI / 2;
+      execWallSign.position.set(-11.61, 2.55, -4.6);
+      root.add(execWallBack, execWallSign);
 
       // Sleek half-glass engineering divider (no overhead sign blocking middle desk!)
       root.add(
@@ -498,43 +531,102 @@ export function buildOfficeWorld3D(sceneId: SceneId, theme: ThemeMode): BuiltWor
   );
   bossTop.position.y = 0.41;
   bossTop.castShadow = true;
+  const bossStand = new THREE.Mesh(
+    track(new THREE.CylinderGeometry(0.04, 0.05, 0.24, 8)),
+    frameMat
+  );
+  bossStand.position.set(0, 0.94, 0.24);
+  const bossFoot = new THREE.Mesh(
+    track(new RoundedBoxGeometry(0.28, 0.025, 0.2, 2, 0.006)),
+    frameMat
+  );
+  bossFoot.position.set(0, 0.83, 0.24);
   const bossMon = new THREE.Mesh(
     track(new RoundedBoxGeometry(1.15, 0.56, 0.06, 2, 0.01)),
     stdMat(0x0f172a, 0.3, 0.5)
   );
-  bossMon.position.set(0, 1.18, 0.24);
+  bossMon.position.set(0, 1.22, 0.24);
+  const bossPad = new THREE.Mesh(
+    track(new RoundedBoxGeometry(0.95, 0.016, 0.42, 2, 0.005)),
+    stdMat(0x0f172a, 0.8)
+  );
+  bossPad.position.set(0, 0.83, -0.22);
+  const bossKb = new THREE.Mesh(
+    track(new RoundedBoxGeometry(0.56, 0.028, 0.18, 2, 0.006)),
+    stdMat(0x334155, 0.45)
+  );
+  bossKb.position.set(-0.06, 0.848, -0.22);
   const bossLamp = new THREE.Mesh(
     track(new THREE.SphereGeometry(0.16, 12, 10)),
     track(new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xf59e0b, emissiveIntensity: 1.1 }))
   );
-  bossLamp.position.set(1.05, 1.0, 0.15);
-  bossDeskG.add(bossTop, bossMon, bossLamp);
+  bossLamp.position.set(1.05, 0.98, 0.15);
+  bossDeskG.add(bossTop, bossStand, bossFoot, bossMon, bossPad, bossKb, bossLamp);
   root.add(bossDeskG);
 
-  // Executive Boss Chair
+  // Executive Boss Chair (full 5-caster star base, stem, armrests & high back)
   const bossChair = new THREE.Group();
   bossChair.position.set(-7.5, 0, -5.9);
+  addContactShadow(bossChair, pCtx, 0.95, 0.95, 0.55, 0.02);
+  const bossChairLeather = stdMat(0x1e293b, 0.45, 0.08);
+  const bossChairMetal = stdMat(0x475569, 0.35, 0.6);
+  const bcCenter = new THREE.Mesh(track(new THREE.CylinderGeometry(0.06, 0.08, 0.08, 10)), bossChairMetal);
+  bcCenter.position.y = 0.07;
+  bossChair.add(bcCenter);
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    const bArm = new THREE.Mesh(track(new THREE.BoxGeometry(0.34, 0.035, 0.045)), bossChairMetal);
+    bArm.position.set(Math.cos(a) * 0.17, 0.06, Math.sin(a) * 0.17);
+    bArm.rotation.y = -a;
+    const bWheel = new THREE.Mesh(track(new THREE.CylinderGeometry(0.035, 0.035, 0.03, 10)), bossChairMetal);
+    bWheel.rotation.z = Math.PI / 2;
+    bWheel.position.set(Math.cos(a) * 0.32, 0.035, Math.sin(a) * 0.32);
+    bossChair.add(bArm, bWheel);
+  }
+  const bcStem = new THREE.Mesh(track(new THREE.CylinderGeometry(0.045, 0.045, 0.42, 8)), bossChairMetal);
+  bcStem.position.y = 0.27;
   const bcSeat = new THREE.Mesh(
     track(new RoundedBoxGeometry(0.74, 0.12, 0.68, 3, 0.03)),
-    stdMat(0x1e293b, 0.5)
+    bossChairLeather
   );
   bcSeat.position.y = 0.5;
+  bcSeat.castShadow = true;
   const bcBack = new THREE.Mesh(
-    track(new RoundedBoxGeometry(0.72, 0.96, 0.12, 3, 0.03)),
-    stdMat(0x1e293b, 0.5)
+    track(new RoundedBoxGeometry(0.72, 0.98, 0.12, 3, 0.03)),
+    bossChairLeather
   );
-  bcBack.position.set(0, 0.98, -0.28);
-  bossChair.add(bcSeat, bcBack);
+  bcBack.position.set(0, 0.99, -0.28);
+  bcBack.castShadow = true;
+  for (const ax of [-0.38, 0.38]) {
+    const post = new THREE.Mesh(track(new THREE.BoxGeometry(0.04, 0.2, 0.05)), bossChairMetal);
+    post.position.set(ax, 0.6, -0.02);
+    const arm = new THREE.Mesh(track(new RoundedBoxGeometry(0.08, 0.04, 0.34, 2, 0.015)), bossChairLeather);
+    arm.position.set(ax, 0.7, 0.0);
+    bossChair.add(post, arm);
+  }
+  bossChair.add(bcStem, bcSeat, bcBack);
   root.add(bossChair);
 
-  // Framed DIPLOMA on executive wall
+  // Framed DIPLOMA on executive wall (North brick wall in Maqueta; West solid wall in Penthouse/Estudio)
   const dipTex = track(createDiplomaTexture());
+  const dipFrame = new THREE.Mesh(
+    track(new RoundedBoxGeometry(1.74, 1.26, 0.06, 2, 0.02)),
+    stdMat(0x78350f, 0.45)
+  );
   const diploma = new THREE.Mesh(
-    track(new THREE.PlaneGeometry(1.65, 1.18)),
+    track(new THREE.PlaneGeometry(1.62, 1.14)),
     track(new THREE.MeshStandardMaterial({ map: dipTex, roughness: 0.35 }))
   );
-  diploma.position.set(-7.5, 2.15, -8.12);
-  root.add(diploma);
+  if (isLoft) {
+    dipFrame.position.set(-7.5, 2.15, -8.14);
+    diploma.position.set(-7.5, 2.15, -8.105);
+  } else {
+    dipFrame.rotation.y = Math.PI / 2;
+    dipFrame.position.set(-11.63, 2.05, -2.35);
+    diploma.rotation.y = Math.PI / 2;
+    diploma.position.set(-11.595, 2.05, -2.35);
+  }
+  root.add(dipFrame, diploma);
 
   // Executive Bookshelf against west wall
   const execShelf = createBookshelf(pCtx, {
@@ -776,20 +868,10 @@ export function buildOfficeWorld3D(sceneId: SceneId, theme: ThemeMode): BuiltWor
   tvScreen.position.set(-3.7, 1.18, 2.91);
   root.add(tvFrame, tvScreen);
 
-  // Espresso Bar on West Lounge wall (clear of corridor)
-  const coffeeBar = new THREE.Mesh(
-    track(new RoundedBoxGeometry(1.35, 0.96, 3.2, 2, 0.04)),
-    stdMat(isStudio ? 0xf8fafc : 0x6b4428, 0.42)
-  );
-  coffeeBar.position.set(-10.4, 0.48, 3.8);
-  coffeeBar.castShadow = true;
-  const espresso = new THREE.Mesh(
-    track(new RoundedBoxGeometry(0.65, 0.62, 0.72, 2, 0.04)),
-    stdMat(0xdc2626, 0.28, 0.5)
-  );
-  espresso.position.set(-10.3, 1.26, 3.5);
-  espresso.castShadow = true;
-  root.add(coffeeBar, espresso);
+  // Sculpted Espresso Bar on West Lounge wall (clear of corridor)
+  const coffeeBar = createCoffeeBar3D(pCtx, sceneId);
+  coffeeBar.position.set(-10.35, 0, 3.6);
+  root.add(coffeeBar);
 
   // Adorable 3D Golden Retriever Office Dog on stitched pet bed!
   const { group: dogGroup, tail: officeDogTail } = createGoldenRetrieverDog(pCtx);
@@ -799,28 +881,81 @@ export function buildOfficeWorld3D(sceneId: SceneId, theme: ThemeMode): BuiltWor
   // Scene-specific signature areas:
   let ppBall: THREE.Mesh | null = null;
   if (isLoft) {
-    // Iconic David Chavarin Curved Reception Desk in NW open lobby!
+    // Iconic David Chavarin Curved Reception Desk in NW open lobby (clear of z=-1.2 wall & HUD!)
     const reception = createCurvedReceptionDesk(pCtx, 0x9c6b43, 0xd6b48c);
-    reception.position.set(-6.4, 0, 0.55);
-    reception.rotation.y = Math.PI * 0.25;
+    reception.position.set(-7.1, 0, 1.55);
+    reception.rotation.y = Math.PI * 0.18;
     root.add(reception);
 
-    // East Strategy Table + Grey Brick Filing Cabinets
+    // East Strategy Table + 4 LEGO Swivel Chairs + Conference Centerpiece + Grey Brick Filing Cabinets
     const mTbl = new THREE.Mesh(
       track(new THREE.CylinderGeometry(1.25, 1.25, 0.1, 24)),
       stdMat(0xd4a36a, 0.35)
     );
     mTbl.position.set(4.8, 0.78, 5.2);
+    mTbl.castShadow = true;
     const mPed = new THREE.Mesh(
       track(new THREE.CylinderGeometry(0.16, 0.48, 0.76, 14)),
       stdMat(0x52525b, 0.4)
     );
     mPed.position.set(4.8, 0.38, 5.2);
-    root.add(mTbl, mPed);
+    const confHub = new THREE.Mesh(
+      track(new RoundedBoxGeometry(0.36, 0.06, 0.26, 2, 0.015)),
+      stdMat(0x18181b, 0.35)
+    );
+    confHub.position.set(4.8, 0.85, 5.2);
+    root.add(mTbl, mPed, confHub);
+
+    for (let ci = 0; ci < 4; ci++) {
+      const ang = ci * (Math.PI / 2) + Math.PI / 4;
+      const cg = new THREE.Group();
+      cg.position.set(4.8 + Math.cos(ang) * 1.55, 0, 5.2 + Math.sin(ang) * 1.55);
+      cg.rotation.y = Math.PI / 2 - ang;
+      const cSeat = new THREE.Mesh(
+        track(new RoundedBoxGeometry(0.54, 0.09, 0.52, 2, 0.02)),
+        stdMat(0x334155, 0.45)
+      );
+      cSeat.position.y = 0.46;
+      const cBack = new THREE.Mesh(
+        track(new RoundedBoxGeometry(0.52, 0.54, 0.09, 2, 0.02)),
+        stdMat(0x334155, 0.45)
+      );
+      cBack.position.set(0, 0.73, 0.24);
+      const cLeg = new THREE.Mesh(
+        track(new THREE.CylinderGeometry(0.05, 0.24, 0.45, 10)),
+        stdMat(0x52525b, 0.45)
+      );
+      cLeg.position.y = 0.22;
+      cg.add(cSeat, cBack, cLeg);
+      root.add(cg);
+    }
+
+    for (const fz of [-5.6, -4.4]) {
+      const cab = new THREE.Group();
+      cab.position.set(11.0, 0, fz);
+      cab.rotation.y = -Math.PI / 2;
+      const cabBody = new THREE.Mesh(
+        track(new RoundedBoxGeometry(0.86, 1.55, 0.68, 2, 0.02)),
+        stdMat(0x64748b, 0.35)
+      );
+      cabBody.position.y = 0.775;
+      cabBody.castShadow = true;
+      cab.add(cabBody);
+      for (const dy of [0.32, 0.74, 1.16]) {
+        const drawerFront = new THREE.Mesh(
+          track(new RoundedBoxGeometry(0.74, 0.32, 0.05, 2, 0.01)),
+          stdMat(0x94a3b8, 0.35)
+        );
+        drawerFront.position.set(0, dy, 0.35);
+        cab.add(drawerFront);
+      }
+      root.add(cab);
+    }
   } else if (isStudio) {
-    // Kien Tran & Xindelabs: Rainbow Bookcase + Bistro Cafe Tables + Ping-Pong on Green Turf!
+    // Kien Tran & Xindelabs: Rainbow Bookcase cleanly along West Lounge wall + Bistro Cafe Tables + Ping-Pong on Green Turf!
     const rainbowShelf = createBookshelf(pCtx, { frameColor: 0xf1f5f9, rainbow: true, width: 2.6 });
-    rainbowShelf.position.set(1.2, 0, 3.15);
+    rainbowShelf.rotation.y = Math.PI / 2;
+    rainbowShelf.position.set(-11.35, 0, 0.45);
     root.add(rainbowShelf);
 
     const bistro1 = createCafeBistroTable(pCtx, [0xfbbf24, 0xfb7185, 0x38bdf8]);

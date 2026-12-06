@@ -80,7 +80,7 @@ const es = {
   'config.save': 'Guardar cambios',
   'config.editingAgent': 'Editando a',
   'config.inherits': 'Hereda',
-  'config.customModelShort': 'ID personalizado (opcional)',
+  'config.customModelShort': 'ID opcional',
   'theme.light': 'Modo claro',
   'theme.dark': 'Modo oscuro',
 
@@ -204,7 +204,7 @@ const en: Record<I18nKey, string> = {
   'config.save': 'Save changes',
   'config.editingAgent': 'Editing',
   'config.inherits': 'Inherits',
-  'config.customModelShort': 'Custom ID (optional)',
+  'config.customModelShort': 'Optional ID',
   'theme.light': 'Light mode',
   'theme.dark': 'Dark mode',
 
