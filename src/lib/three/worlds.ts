@@ -34,6 +34,10 @@ import {
   createServerRack,
   createWorkstation3D,
 } from '@/lib/three/primitives';
+import {
+  buildLoftDeskExterior,
+  buildStudioCampusExterior,
+} from '@/lib/three/exteriors';
 
 export interface BuiltWorld3D {
   root: THREE.Group;
@@ -287,6 +291,9 @@ export function buildOfficeWorld3D(sceneId: SceneId, theme: ThemeMode): BuiltWor
       turfPlane.position.set(6.0, 0.009, 5.2);
       turfPlane.receiveShadow = true;
       root.add(engTile, turfPlane);
+      buildStudioCampusExterior(root, pCtx, theme);
+    } else if (isLoft) {
+      buildLoftDeskExterior(root, pCtx, theme);
     }
   }
 

@@ -369,13 +369,13 @@ export const SCENE_STYLE_META: Record<
   studio: {
     accentHex: '#0a84ff',
     conduitColor: 0x38bdf8,
-    fogNear: 36,
-    fogFar: 88,
+    fogNear: 48,
+    fogFar: 115,
   },
   loft: {
     accentHex: '#f59e0b',
     conduitColor: 0xfbbf24,
-    fogNear: 34,
-    fogFar: 84,
+    fogNear: 50,
+    fogFar: 118,
   },
 };

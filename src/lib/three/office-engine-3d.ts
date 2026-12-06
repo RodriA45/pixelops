@@ -309,9 +309,7 @@ export class OfficeEngine3D {
     if (nextTheme === this.theme) return;
     this.theme = nextTheme;
     this.applyAtmosphere();
-    if (this.sceneId === 'tower') {
-      this.rebuildWorld();
-    }
+    this.rebuildWorld();
   }
 
   setMissionTitle(title: string): void {
@@ -593,10 +591,9 @@ export class OfficeEngine3D {
     if (this.sceneId === 'tower') {
       bgHex = isDark ? 0x0d1829 : 0xdbeafe;
     } else if (this.sceneId === 'studio') {
-      bgHex = isDark ? 0x131d33 : 0xeaf0f6;
+      bgHex = isDark ? 0x0f1b2d : 0xdbeafe;
     } else {
-      // Bright tabletop gallery backdrop for LEGO Maqueta so white bricks pop cleanly!
-      bgHex = isDark ? 0x1e2636 : 0xf1f4f8;
+      bgHex = isDark ? 0x1c1917 : 0xeaddcf;
     }
 
     this.scene.background = new THREE.Color(bgHex);

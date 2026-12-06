@@ -169,6 +169,119 @@ export function createBrickWallSeamTexture(baseHex = '#e6e4de'): THREE.CanvasTex
   return tex;
 }
 
+export function createCampusGrassTexture(isDark: boolean): THREE.CanvasTexture {
+  const [c, ctx] = makeCanvas(512, 512);
+  ctx.fillStyle = isDark ? '#182c28' : '#6da85b';
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Subtle manicured lawn stripes
+  ctx.fillStyle = isDark ? '#1d3530' : '#78b465';
+  for (let x = 0; x < 512; x += 64) {
+    if ((x / 64) % 2 === 0) ctx.fillRect(x, 0, 64, 512);
+  }
+  // Micro organic speckles
+  ctx.fillStyle = isDark ? 'rgba(110, 231, 183, 0.05)' : 'rgba(255, 255, 255, 0.08)';
+  for (let i = 0; i < 650; i++) {
+    const sx = (i * 197) % 512;
+    const sy = (i * 313) % 512;
+    ctx.fillRect(sx, sy, 3, 2);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(18, 18);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export function createCuttingMatTexture(isDark: boolean): THREE.CanvasTexture {
+  const [c, ctx] = makeCanvas(1024, 768);
+  ctx.fillStyle = isDark ? '#0f292e' : '#134e4a';
+  ctx.fillRect(0, 0, 1024, 768);
+
+  const margin = 36;
+  const gw = 1024 - margin * 2;
+  const gh = 768 - margin * 2;
+  const step = 32;
+
+  // Fine technical grid
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+  ctx.lineWidth = 1;
+  for (let x = margin; x <= 1024 - margin; x += step) {
+    ctx.beginPath();
+    ctx.moveTo(x, margin);
+    ctx.lineTo(x, 768 - margin);
+    ctx.stroke();
+  }
+  for (let y = margin; y <= 768 - margin; y += step) {
+    ctx.beginPath();
+    ctx.moveTo(margin, y);
+    ctx.lineTo(1024 - margin, y);
+    ctx.stroke();
+  }
+
+  // Bold major 4-unit grid lines + outer frame
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.34)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(margin, margin, gw, gh);
+  for (let x = margin; x <= 1024 - margin; x += step * 4) {
+    ctx.beginPath();
+    ctx.moveTo(x, margin);
+    ctx.lineTo(x, 768 - margin);
+    ctx.stroke();
+  }
+  for (let y = margin; y <= 768 - margin; y += step * 4) {
+    ctx.beginPath();
+    ctx.moveTo(margin, y);
+    ctx.lineTo(1024 - margin, y);
+    ctx.stroke();
+  }
+
+  // Outer measurement ruler ticks & angle guides
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.48)';
+  ctx.lineWidth = 1.5;
+  for (let x = margin; x <= 1024 - margin; x += 16) {
+    const major = (x - margin) % 64 === 0;
+    ctx.beginPath();
+    ctx.moveTo(x, margin);
+    ctx.lineTo(x, margin - (major ? 14 : 7));
+    ctx.moveTo(x, 768 - margin);
+    ctx.lineTo(x, 768 - margin + (major ? 14 : 7));
+    ctx.stroke();
+  }
+  for (let y = margin; y <= 768 - margin; y += 16) {
+    const major = (y - margin) % 64 === 0;
+    ctx.beginPath();
+    ctx.moveTo(margin, y);
+    ctx.lineTo(margin - (major ? 14 : 7), y);
+    ctx.moveTo(1024 - margin, y);
+    ctx.lineTo(1024 - margin + (major ? 14 : 7), y);
+    ctx.stroke();
+  }
+
+  // Corner 45-degree diagonal guide lines & scale watermark
+  ctx.setLineDash([8, 6]);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+  ctx.beginPath();
+  ctx.moveTo(margin, margin + 128);
+  ctx.lineTo(margin + 128, margin);
+  ctx.moveTo(1024 - margin - 128, 768 - margin);
+  ctx.lineTo(1024 - margin, 768 - margin - 128);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.62)';
+  ctx.font = '700 18px monospace';
+  ctx.textAlign = 'right';
+  ctx.fillText('PIXELOPS · SCALE 1:48 · SELF-HEALING MAT', 1024 - margin - 12, 768 - margin - 10);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
 export function createSoftShadowTexture(): THREE.CanvasTexture {
   const [c, ctx] = makeCanvas(128, 128);
   const g = ctx.createRadialGradient(64, 64, 8, 64, 64, 62);
