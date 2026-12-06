@@ -1,5 +1,15 @@
 import { z } from 'zod';
-import type { Locale, OfficeConfig, ProviderKeyMap, SceneId, ThemeMode, WorkflowRun } from '@/lib/types';
+import type {
+  ChatMessage,
+  KanbanColumnId,
+  KanbanTask,
+  Locale,
+  OfficeConfig,
+  ProviderKeyMap,
+  SceneId,
+  ThemeMode,
+  WorkflowRun,
+} from '@/lib/types';
 import { createSeededOffices } from '@/lib/templates';
 
 const OFFICES_STORAGE_KEY = 'pixelops:offices:v1';
@@ -8,7 +18,12 @@ const KEYS_STORAGE_KEY = 'pixelops:keys:v1';
 const LOCALE_STORAGE_KEY = 'pixelops:locale:v1';
 const SCENE_STORAGE_KEY = 'pixelops:scene:v1';
 const THEME_STORAGE_KEY = 'pixelops:theme:v1';
+const CHAT_STORAGE_KEY = 'pixelops:chats:v1';
+const TASKS_STORAGE_KEY = 'pixelops:tasks:v1';
+const TASKS_SEEDED_KEY = 'pixelops:tasks-seeded:v1';
+const SFX_STORAGE_KEY = 'pixelops:sfx:v1';
 const MAX_RUNS = 20;
+const MAX_CHAT_MESSAGES = 40;
 
 const providerIdSchema = z.enum(['google', 'openai', 'anthropic']);
 const deskSlotSchema = z.union([
@@ -441,5 +456,376 @@ export function saveTheme(storage: Storage | null, theme: ThemeMode): void {
     storage?.setItem(THEME_STORAGE_KEY, theme);
   } catch {
     // Ignore storage errors
+  }
+}
+
+export function loadSavedSfxEnabled(storage: Storage | null): boolean {
+  try {
+    return storage?.getItem(SFX_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function saveSfxEnabled(storage: Storage | null, enabled: boolean): void {
+  try {
+    storage?.setItem(SFX_STORAGE_KEY, enabled ? 'true' : 'false');
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+const chatMessageSchema = z.object({
+  id: z.string().min(1),
+  role: z.enum(['user', 'assistant']),
+  content: z.string(),
+  createdAt: z.string().min(1),
+  mode: z.enum(['demo', 'real']).optional(),
+  usage: z
+    .object({
+      inputTokens: z.number().optional(),
+      outputTokens: z.number().optional(),
+    })
+    .optional(),
+});
+
+const chatMapSchema = z.record(z.string(), z.array(chatMessageSchema));
+
+export class ChatStore {
+  constructor(private readonly storage: Storage | null) {}
+
+  private key(officeId: string, agentId: string): string {
+    return `${officeId}:${agentId}`;
+  }
+
+  private readAll(): Record<string, ChatMessage[]> {
+    if (!this.storage) return {};
+    try {
+      const raw = this.storage.getItem(CHAT_STORAGE_KEY);
+      if (!raw) return {};
+      const parsed = chatMapSchema.safeParse(JSON.parse(raw));
+      return parsed.success ? parsed.data : {};
+    } catch {
+      return {};
+    }
+  }
+
+  private writeAll(map: Record<string, ChatMessage[]>): void {
+    if (!this.storage) return;
+    try {
+      this.storage.setItem(CHAT_STORAGE_KEY, JSON.stringify(map));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
+  listMessages(officeId: string, agentId: string): ChatMessage[] {
+    const map = this.readAll();
+    return map[this.key(officeId, agentId)] ?? [];
+  }
+
+  saveThread(officeId: string, agentId: string, messages: ChatMessage[]): ChatMessage[] {
+    const trimmed = messages.slice(-MAX_CHAT_MESSAGES);
+    const map = this.readAll();
+    map[this.key(officeId, agentId)] = trimmed;
+    this.writeAll(map);
+    return trimmed;
+  }
+
+  clearThread(officeId: string, agentId: string): void {
+    const map = this.readAll();
+    delete map[this.key(officeId, agentId)];
+    this.writeAll(map);
+  }
+
+  countMessagesForOffice(officeId: string): number {
+    const prefix = `${officeId}:`;
+    const map = this.readAll();
+    let count = 0;
+    for (const [k, msgs] of Object.entries(map)) {
+      if (k.startsWith(prefix)) count += msgs.length;
+    }
+    return count;
+  }
+}
+
+const kanbanTaskSchema = z.object({
+  id: z.string().min(1),
+  officeId: z.string().min(1),
+  title: nonBlank(120),
+  prompt: nonBlank(4000),
+  column: z.enum(['backlog', 'in_progress', 'review', 'done']),
+  priority: z.enum(['high', 'medium', 'low']),
+  assigneeAgentId: z.string().optional(),
+  linkedRunId: z.string().optional(),
+  createdAt: z.string().min(1),
+  updatedAt: z.string().min(1),
+});
+
+const kanbanArraySchema = z.array(kanbanTaskSchema);
+
+function buildSeededTasksForOffice(office: OfficeConfig, locale: Locale): KanbanTask[] {
+  const now = new Date().toISOString();
+  const a0 = office.agents[0]?.id;
+  const a1 = office.agents[1]?.id ?? a0;
+  const a2 = office.agents[2]?.id ?? a0;
+
+  if (office.templateKey === 'research-studio') {
+    return locale === 'es'
+      ? [
+          {
+            id: `seed-task-${office.id}-1`,
+            officeId: office.id,
+            title: 'Guía comparativa: B-Tree vs Hash en PostgreSQL',
+            prompt:
+              'Explicá paso a paso cuándo usar índices B-Tree vs Hash en PostgreSQL, con ejemplos prácticos en SQL y ejercicios de repaso.',
+            column: 'backlog',
+            priority: 'high',
+            assigneeAgentId: a0,
+            createdAt: now,
+            updatedAt: now,
+          },
+          {
+            id: `seed-task-${office.id}-2`,
+            officeId: office.id,
+            title: 'Plan de repaso activo sobre Event Loop en JS',
+            prompt:
+              'Armá una guía concisa sobre el Event Loop (call stack, microtasks, macrotasks) con 5 flashcards y 2 trampas típicas.',
+            column: 'backlog',
+            priority: 'medium',
+            assigneeAgentId: a1,
+            createdAt: now,
+            updatedAt: now,
+          },
+          {
+            id: `seed-task-${office.id}-3`,
+            officeId: office.id,
+            title: 'Checklist de normalización hasta 3FN',
+            prompt:
+              'Resumí 1FN, 2FN y 3FN con un ejemplo de tabla de pedidos y casos donde conviene desnormalizar.',
+            column: 'done',
+            priority: 'low',
+            assigneeAgentId: a2,
+            createdAt: now,
+            updatedAt: now,
+          },
+        ]
+      : [
+          {
+            id: `seed-task-${office.id}-1`,
+            officeId: office.id,
+            title: 'PostgreSQL B-Tree vs Hash Study Guide',
+            prompt:
+              'Explain step by step when to use B-Tree vs Hash indexes in PostgreSQL, with practical SQL examples and active recall exercises.',
+            column: 'backlog',
+            priority: 'high',
+            assigneeAgentId: a0,
+            createdAt: now,
+            updatedAt: now,
+          },
+          {
+            id: `seed-task-${office.id}-2`,
+            officeId: office.id,
+            title: 'JS Event Loop Flashcards & Pitfalls',
+            prompt:
+              'Create a concise study guide on the JS Event Loop (call stack, microtasks, macrotasks) with 5 flashcards and 2 common traps.',
+            column: 'backlog',
+            priority: 'medium',
+            assigneeAgentId: a1,
+            createdAt: now,
+            updatedAt: now,
+          },
+          {
+            id: `seed-task-${office.id}-3`,
+            officeId: office.id,
+            title: '3NF Database Normalization Checklist',
+            prompt:
+              'Summarize 1NF, 2NF, and 3NF with an orders schema example and clear criteria for when to denormalize.',
+            column: 'done',
+            priority: 'low',
+            assigneeAgentId: a2,
+            createdAt: now,
+            updatedAt: now,
+          },
+        ];
+  }
+
+  return locale === 'es'
+    ? [
+        {
+          id: `seed-task-${office.id}-1`,
+          officeId: office.id,
+          title: 'Rate Limiter Token Bucket en TypeScript',
+          prompt:
+            'Diseñar e implementar un rate limiter tipo Token Bucket en TypeScript para proteger endpoints Next.js, con tests unitarios.',
+          column: 'backlog',
+          priority: 'high',
+          assigneeAgentId: a0,
+          createdAt: now,
+          updatedAt: now,
+        },
+        {
+          id: `seed-task-${office.id}-2`,
+          officeId: office.id,
+          title: 'Middleware de caché con invalidación por tags',
+          prompt:
+            'Proponer arquitectura e implementación de una capa de caché en memoria con TTL e invalidación por etiquetas para API Routes.',
+          column: 'backlog',
+          priority: 'medium',
+          assigneeAgentId: a1,
+          createdAt: now,
+          updatedAt: now,
+        },
+        {
+          id: `seed-task-${office.id}-3`,
+          officeId: office.id,
+          title: 'Auditoría de headers de seguridad CSP',
+          prompt:
+            'Definir una política Content-Security-Policy estricta para Next.js App Router y verificar compatibilidad con WebGL.',
+          column: 'done',
+          priority: 'low',
+          assigneeAgentId: a2,
+          createdAt: now,
+          updatedAt: now,
+        },
+      ]
+    : [
+        {
+          id: `seed-task-${office.id}-1`,
+          officeId: office.id,
+          title: 'TypeScript Token Bucket Rate Limiter',
+          prompt:
+            'Design and implement an in-memory Token Bucket rate limiter in TypeScript for Next.js API routes, including unit tests.',
+          column: 'backlog',
+          priority: 'high',
+          assigneeAgentId: a0,
+          createdAt: now,
+          updatedAt: now,
+        },
+        {
+          id: `seed-task-${office.id}-2`,
+          officeId: office.id,
+          title: 'Tag-Based Cache Middleware Layer',
+          prompt:
+            'Design and implement a lightweight TTL cache layer with tag-based invalidation and clean unit tests.',
+          column: 'backlog',
+          priority: 'medium',
+          assigneeAgentId: a1,
+          createdAt: now,
+          updatedAt: now,
+        },
+        {
+          id: `seed-task-${office.id}-3`,
+          officeId: office.id,
+          title: 'Strict CSP Security Headers Audit',
+          prompt:
+            'Specify a strict Content-Security-Policy configuration for Next.js App Router compatible with WebGL canvases.',
+          column: 'done',
+          priority: 'low',
+          assigneeAgentId: a2,
+          createdAt: now,
+          updatedAt: now,
+        },
+      ];
+}
+
+export class TaskStore {
+  constructor(private readonly storage: Storage | null) {}
+
+  private readAll(): KanbanTask[] {
+    if (!this.storage) return [];
+    try {
+      const raw = this.storage.getItem(TASKS_STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = kanbanArraySchema.safeParse(JSON.parse(raw));
+      return parsed.success ? parsed.data : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private writeAll(tasks: KanbanTask[]): void {
+    if (!this.storage) return;
+    try {
+      this.storage.setItem(TASKS_STORAGE_KEY, JSON.stringify(tasks));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
+  private readSeededSet(): Set<string> {
+    if (!this.storage) return new Set();
+    try {
+      const raw = this.storage.getItem(TASKS_SEEDED_KEY);
+      if (!raw) return new Set();
+      const arr = JSON.parse(raw);
+      return Array.isArray(arr) ? new Set(arr.filter((x): x is string => typeof x === 'string')) : new Set();
+    } catch {
+      return new Set();
+    }
+  }
+
+  private markSeeded(officeId: string): void {
+    if (!this.storage) return;
+    try {
+      const s = this.readSeededSet();
+      s.add(officeId);
+      this.storage.setItem(TASKS_SEEDED_KEY, JSON.stringify(Array.from(s)));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  listTasks(office: OfficeConfig, locale: Locale): KanbanTask[] {
+    const all = this.readAll();
+    const forOffice = all.filter((t) => t.officeId === office.id);
+    if (forOffice.length > 0) return forOffice;
+
+    const seededSet = this.readSeededSet();
+    if (seededSet.has(office.id)) return [];
+
+    const seeded = buildSeededTasksForOffice(office, locale);
+    const merged = [...all, ...seeded];
+    this.writeAll(merged);
+    this.markSeeded(office.id);
+    return seeded;
+  }
+
+  saveTask(task: KanbanTask): KanbanTask[] {
+    const all = this.readAll();
+    const idx = all.findIndex((t) => t.id === task.id);
+    const nextAll =
+      idx >= 0 ? all.map((t, i) => (i === idx ? task : t)) : [task, ...all];
+    this.writeAll(nextAll);
+    this.markSeeded(task.officeId);
+    return nextAll.filter((t) => t.officeId === task.officeId);
+  }
+
+  moveTask(
+    officeId: string,
+    taskId: string,
+    column: KanbanColumnId,
+    linkedRunId?: string
+  ): KanbanTask[] {
+    const now = new Date().toISOString();
+    const all = this.readAll().map((t) =>
+      t.id === taskId
+        ? {
+            ...t,
+            column,
+            linkedRunId: linkedRunId ?? t.linkedRunId,
+            updatedAt: now,
+          }
+        : t
+    );
+    this.writeAll(all);
+    return all.filter((t) => t.officeId === officeId);
+  }
+
+  deleteTask(officeId: string, taskId: string): KanbanTask[] {
+    const all = this.readAll().filter((t) => t.id !== taskId);
+    this.writeAll(all);
+    this.markSeeded(officeId);
+    return all.filter((t) => t.officeId === officeId);
   }
 }

@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   FileText,
   KeyRound,
+  MessageSquare,
   PanelRightClose,
   PanelRightOpen,
   Play,
@@ -19,7 +20,10 @@ import {
 import type {
   AgentConfig,
   AvatarId,
+  ChatMessage,
   DeskSlot,
+  KanbanColumnId,
+  KanbanTask,
   Locale,
   OfficeConfig,
   ProviderEnvStatus,
@@ -27,6 +31,7 @@ import type {
   ProviderKeyMap,
   RunMode,
   SceneId,
+  TaskPriority,
   ThemeMode,
   WorkflowRun,
 } from '@/lib/types';
@@ -35,20 +40,26 @@ import { PROVIDER_CATALOG, resolveAgentModel } from '@/lib/providers';
 import { createNewAgentConfig, createSeededOffices, getExamplePrompt } from '@/lib/templates';
 import {
   ApiKeyStore,
+  ChatStore,
   LocalStorageRepository,
+  TaskStore,
   exportOfficesJson,
   getSafeBrowserStorage,
   loadSavedLocale,
   loadSavedScene,
+  loadSavedSfxEnabled,
   loadSavedTheme,
   parseImportedOfficesJson,
   saveLocale,
   saveScene,
+  saveSfxEnabled,
   saveTheme,
 } from '@/lib/storage';
 import { EventBus, WorkflowOrchestrator } from '@/lib/orchestrator';
 import { DemoAgentRunner } from '@/lib/runner';
 import { ApiAgentRunner } from '@/lib/api-runner';
+import { runApiAgentChat, runDemoAgentChat } from '@/lib/chat-runner';
+import { playSfx } from '@/lib/sfx';
 import { TopBar } from '@/components/TopBar';
 import {
   OfficeViewport3D,
@@ -59,6 +70,8 @@ import { InspectorPanel, type InspectorTab } from '@/components/InspectorPanel';
 import { ApiKeysModal } from '@/components/ApiKeysModal';
 import { HireAgentModal } from '@/components/HireAgentModal';
 import { HistoryModal } from '@/components/HistoryModal';
+import { KanbanModal } from '@/components/KanbanModal';
+import { AnalyticsModal } from '@/components/AnalyticsModal';
 
 interface ToastNotice {
   kind: 'info' | 'error' | 'success';
@@ -104,15 +117,28 @@ export default function HomePage() {
 
   const [keysModalOpen, setKeysModalOpen] = useState(false);
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
+  const [kanbanModalOpen, setKanbanModalOpen] = useState(false);
+  const [analyticsModalOpen, setAnalyticsModalOpen] = useState(false);
   const [hireModalDesk, setHireModalDesk] = useState<DeskSlot | null>(null);
   const [hireModalOpen, setHireModalOpen] = useState(false);
   const [toast, setToast] = useState<ToastNotice | null>(null);
+
+  const [sfxEnabled, setSfxEnabled] = useState(false);
+  const [tasks, setTasks] = useState<KanbanTask[]>([]);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [isChatStreaming, setIsChatStreaming] = useState(false);
 
   const bus = useMemo(() => new EventBus(), []);
   const viewport3DRef = useRef<OfficeViewport3DHandle | null>(null);
   const orchestratorRef = useRef<WorkflowOrchestrator | null>(null);
   const repoRef = useRef<LocalStorageRepository | null>(null);
   const keyStoreRef = useRef<ApiKeyStore | null>(null);
+  const chatStoreRef = useRef<ChatStore | null>(null);
+  const taskStoreRef = useRef<TaskStore | null>(null);
+  const activeTaskIdRef = useRef<string | null>(null);
+  const chatAbortRef = useRef<AbortController | null>(null);
+  const sfxRef = useRef(sfxEnabled);
+  sfxRef.current = sfxEnabled;
   const keysRef = useRef<ProviderKeyMap>(keys);
   keysRef.current = keys;
 
@@ -157,7 +183,12 @@ export default function HomePage() {
     document.documentElement.dataset.theme = savedTheme;
 
     const urlTab = params.get('tab');
-    if (urlTab === 'live' || urlTab === 'deliverables' || urlTab === 'config') {
+    if (
+      urlTab === 'live' ||
+      urlTab === 'chat' ||
+      urlTab === 'deliverables' ||
+      urlTab === 'config'
+    ) {
       setActiveTab(urlTab);
       setMobileTab(urlTab);
     } else if (urlTab === 'office') {
@@ -173,6 +204,10 @@ export default function HomePage() {
 
     const urlFocus = params.get('focus');
 
+    setSfxEnabled(loadSavedSfxEnabled(local));
+    chatStoreRef.current = new ChatStore(local);
+    taskStoreRef.current = new TaskStore(local);
+
     const repo = new LocalStorageRepository(local, savedLoc);
     repoRef.current = repo;
     const loadedOffices = repo.listOffices();
@@ -180,7 +215,12 @@ export default function HomePage() {
     const firstOffice = loadedOffices[0];
     if (firstOffice) {
       setActiveOfficeId(firstOffice.id);
-      setSelectedAgentId(urlFocus ?? firstOffice.agents[0]?.id ?? null);
+      const focusId = urlFocus ?? firstOffice.agents[0]?.id ?? null;
+      setSelectedAgentId(focusId);
+      setTasks(taskStoreRef.current.listTasks(firstOffice, savedLoc));
+      if (focusId) {
+        setChatMessages(chatStoreRef.current.listMessages(firstOffice.id, focusId));
+      }
       if (firstOffice.templateKey === 'dev-squad' || firstOffice.templateKey === 'research-studio') {
         setMissionPrompt(getExamplePrompt(firstOffice.templateKey, savedLoc));
       }
@@ -214,14 +254,28 @@ export default function HomePage() {
     const orch = orchestratorRef.current!;
     const unsubRun = orch.onRunChange((nextRun) => {
       setRun(nextRun);
-      if (
-        nextRun &&
-        (nextRun.status === 'completed' ||
+      if (nextRun) {
+        const linkedTaskId = activeTaskIdRef.current;
+        if (linkedTaskId && taskStoreRef.current) {
+          if (nextRun.status === 'running') {
+            setTasks(taskStoreRef.current.moveTask(nextRun.officeId, linkedTaskId, 'in_progress', nextRun.id));
+          } else if (nextRun.status === 'waiting_approval') {
+            setTasks(taskStoreRef.current.moveTask(nextRun.officeId, linkedTaskId, 'review', nextRun.id));
+          } else if (nextRun.status === 'completed') {
+            setTasks(taskStoreRef.current.moveTask(nextRun.officeId, linkedTaskId, 'done', nextRun.id));
+            activeTaskIdRef.current = null;
+          } else if (nextRun.status === 'cancelled' || nextRun.status === 'error') {
+            activeTaskIdRef.current = null;
+          }
+        }
+        if (
+          nextRun.status === 'completed' ||
           nextRun.status === 'cancelled' ||
-          nextRun.status === 'error')
-      ) {
-        const updated = repoRef.current?.saveRun(nextRun);
-        if (updated) setRunsHistory(updated);
+          nextRun.status === 'error'
+        ) {
+          const updated = repoRef.current?.saveRun(nextRun);
+          if (updated) setRunsHistory(updated);
+        }
       }
     });
 
@@ -235,6 +289,11 @@ export default function HomePage() {
         setActiveTab('live');
         setDrawerOpen(true);
       }
+
+      if (event.type === 'run_started') playSfx('start', sfxRef.current);
+      else if (event.type === 'agent_handoff') playSfx('handoff', sfxRef.current);
+      else if (event.type === 'agent_waiting_approval') playSfx('approval', sfxRef.current);
+      else if (event.type === 'run_completed') playSfx('complete', sfxRef.current);
     });
 
     return () => {
@@ -246,18 +305,42 @@ export default function HomePage() {
   // Escape returns 3D camera to panoramic overview
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !keysModalOpen && !historyModalOpen && !hireModalOpen) {
+      if (
+        e.key === 'Escape' &&
+        !keysModalOpen &&
+        !historyModalOpen &&
+        !hireModalOpen &&
+        !kanbanModalOpen &&
+        !analyticsModalOpen
+      ) {
         viewport3DRef.current?.flyToPreset('overview');
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [keysModalOpen, historyModalOpen, hireModalOpen]);
+  }, [keysModalOpen, historyModalOpen, hireModalOpen, kanbanModalOpen, analyticsModalOpen]);
 
   const activeOffice = useMemo(
     () => offices.find((o) => o.id === activeOfficeId) ?? offices[0],
     [offices, activeOfficeId]
   );
+
+  // Sync per-office Kanban tasks & per-agent 1-on-1 chat thread when selection changes
+  useEffect(() => {
+    if (!activeOffice || !taskStoreRef.current) return;
+    setTasks(taskStoreRef.current.listTasks(activeOffice, locale));
+  }, [activeOffice, locale]);
+
+  useEffect(() => {
+    chatAbortRef.current?.abort();
+    chatAbortRef.current = null;
+    setIsChatStreaming(false);
+    if (!activeOffice || !selectedAgentId || !chatStoreRef.current) {
+      setChatMessages([]);
+      return;
+    }
+    setChatMessages(chatStoreRef.current.listMessages(activeOffice.id, selectedAgentId));
+  }, [activeOffice, selectedAgentId]);
 
   const hasAnyKeyOrEnv =
     Boolean(keys.google || keys.openai || keys.anthropic) ||
@@ -453,8 +536,8 @@ export default function HomePage() {
     }
   };
 
-  const handleLaunch = async () => {
-    if (!activeOffice || !missionPrompt.trim()) return;
+  const launchWorkflowWithPrompt = async (promptToRun: string, linkedTaskId: string | null = null) => {
+    if (!activeOffice || !promptToRun.trim()) return;
 
     if (mode === 'real') {
       const missingProviders = new Set<ProviderId>();
@@ -477,6 +560,7 @@ export default function HomePage() {
       }
     }
 
+    activeTaskIdRef.current = linkedTaskId;
     const runner =
       mode === 'demo'
         ? new DemoAgentRunner({ chunkDelayMs: 30, chunkSize: 12 })
@@ -485,13 +569,202 @@ export default function HomePage() {
     setActiveTab('live');
     setDrawerOpen(true);
     try {
-      await orchestratorRef.current?.start(activeOffice, missionPrompt, runner, mode, locale);
+      await orchestratorRef.current?.start(activeOffice, promptToRun, runner, mode, locale);
     } catch (err) {
+      activeTaskIdRef.current = null;
       showToast({
         kind: 'error',
         message: err instanceof Error ? err.message : 'Unable to start workflow.',
       });
     }
+  };
+
+  const handleLaunch = async () => {
+    await launchWorkflowWithPrompt(missionPrompt, null);
+  };
+
+  const handleToggleSfx = () => {
+    const next = !sfxEnabled;
+    setSfxEnabled(next);
+    saveSfxEnabled(getSafeBrowserStorage('local'), next);
+    if (next) playSfx('chat', true);
+  };
+
+  const handleSendChatMessage = async (text: string) => {
+    if (!activeOffice || !selectedAgentId || isChatStreaming) return;
+    const agent = activeOffice.agents.find((a) => a.id === selectedAgentId);
+    if (!agent) return;
+
+    if (mode === 'real') {
+      const { provider } = resolveAgentModel(activeOffice, agent);
+      if (!keys[provider]?.trim() && !envStatus[provider]) {
+        showToast({
+          kind: 'error',
+          message: t(locale, 'keys.missingForReal'),
+          action: {
+            label: t(locale, 'keys.openSettings'),
+            onClick: () => setKeysModalOpen(true),
+          },
+        });
+        return;
+      }
+    }
+
+    const now = new Date().toISOString();
+    const userMsg: ChatMessage = {
+      id: `msg-u-${Date.now()}`,
+      role: 'user',
+      content: text,
+      createdAt: now,
+      mode,
+    };
+    const assistantId = `msg-a-${Date.now() + 1}`;
+    const assistantPlaceholder: ChatMessage = {
+      id: assistantId,
+      role: 'assistant',
+      content: '',
+      createdAt: now,
+      mode,
+    };
+
+    const threadWithUser = [...chatMessages, userMsg];
+    setChatMessages([...threadWithUser, assistantPlaceholder]);
+    setIsChatStreaming(true);
+
+    const ctrl = new AbortController();
+    chatAbortRef.current = ctrl;
+    bus.emit({ type: 'agent_chat_reply', agentId: agent.id, phase: 'start' });
+
+    const latestOutput = run?.steps.find((s) => s.agentId === agent.id)?.output;
+    let accumulated = '';
+
+    try {
+      const input = {
+        office: activeOffice,
+        agent,
+        messages: threadWithUser,
+        latestOutput,
+        locale,
+        mode,
+        getApiKey: (provider: ProviderId) => keysRef.current[provider],
+        signal: ctrl.signal,
+      };
+      const onChunk = (delta: string) => {
+        accumulated += delta;
+        setChatMessages((prev) =>
+          prev.map((m) => (m.id === assistantId ? { ...m, content: accumulated } : m))
+        );
+      };
+
+      const res =
+        mode === 'demo'
+          ? await runDemoAgentChat(input, onChunk)
+          : await runApiAgentChat(input, onChunk);
+
+      const finalMessages: ChatMessage[] = [
+        ...threadWithUser,
+        {
+          id: assistantId,
+          role: 'assistant',
+          content: res.text || accumulated,
+          createdAt: new Date().toISOString(),
+          mode,
+          usage: res.usage,
+        },
+      ];
+      const saved =
+        chatStoreRef.current?.saveThread(activeOffice.id, agent.id, finalMessages) ?? finalMessages;
+      setChatMessages(saved);
+      playSfx('chat', sfxRef.current);
+      bus.emit({ type: 'agent_chat_reply', agentId: agent.id, phase: 'done' });
+    } catch (err) {
+      if ((err as { name?: string })?.name === 'AbortError') {
+        const partial = accumulated.trim()
+          ? [...threadWithUser, { ...assistantPlaceholder, content: accumulated }]
+          : threadWithUser;
+        const saved =
+          chatStoreRef.current?.saveThread(activeOffice.id, agent.id, partial) ?? partial;
+        setChatMessages(saved);
+      } else {
+        setChatMessages(threadWithUser);
+        showToast({
+          kind: 'error',
+          message: err instanceof Error ? err.message : 'Unable to reach agent chat.',
+        });
+      }
+    } finally {
+      chatAbortRef.current = null;
+      setIsChatStreaming(false);
+    }
+  };
+
+  const handleStopChat = () => {
+    chatAbortRef.current?.abort();
+  };
+
+  const handleClearChat = () => {
+    if (!activeOffice || !selectedAgentId) return;
+    chatStoreRef.current?.clearThread(activeOffice.id, selectedAgentId);
+    setChatMessages([]);
+  };
+
+  const handleLaunchPromptFromChat = (promptText: string) => {
+    if (isBusy) {
+      showToast({
+        kind: 'info',
+        message:
+          locale === 'es'
+            ? 'Detené el flujo actual antes de lanzar una nueva misión.'
+            : 'Stop the current workflow before launching a new mission.',
+      });
+      return;
+    }
+    setMissionPrompt(promptText);
+    setMobileTab('live');
+    void launchWorkflowWithPrompt(promptText, null);
+  };
+
+  const handleCreateTask = (input: {
+    title: string;
+    prompt: string;
+    priority: TaskPriority;
+    assigneeAgentId?: string;
+  }) => {
+    if (!activeOffice || !taskStoreRef.current) return;
+    const now = new Date().toISOString();
+    const next = taskStoreRef.current.saveTask({
+      id: `task-${Date.now()}`,
+      officeId: activeOffice.id,
+      title: input.title,
+      prompt: input.prompt,
+      column: 'backlog',
+      priority: input.priority,
+      assigneeAgentId: input.assigneeAgentId,
+      createdAt: now,
+      updatedAt: now,
+    });
+    setTasks(next);
+  };
+
+  const handleMoveTask = (taskId: string, column: KanbanColumnId) => {
+    if (!activeOffice || !taskStoreRef.current) return;
+    setTasks(taskStoreRef.current.moveTask(activeOffice.id, taskId, column));
+  };
+
+  const handleDeleteTask = (taskId: string) => {
+    if (!activeOffice || !taskStoreRef.current) return;
+    setTasks(taskStoreRef.current.deleteTask(activeOffice.id, taskId));
+  };
+
+  const handleLaunchTaskFromKanban = (task: KanbanTask) => {
+    if (isBusy) return;
+    setKanbanModalOpen(false);
+    setMissionPrompt(task.prompt);
+    setMobileTab('live');
+    if (taskStoreRef.current && activeOffice) {
+      setTasks(taskStoreRef.current.moveTask(activeOffice.id, task.id, 'in_progress'));
+    }
+    void launchWorkflowWithPrompt(task.prompt, task.id);
   };
 
   const handleHireAgent = (agent: AgentConfig) => {
@@ -583,6 +856,8 @@ export default function HomePage() {
   const sortedAgents = [...activeOffice.agents].sort((a, b) => a.order - b.order);
   const isBusy = run?.status === 'running' || run?.status === 'waiting_approval';
   const hasDeliverables = Boolean(run?.steps.some((s) => s.output.trim().length > 0));
+  const openTasksCount = tasks.filter((item) => item.column !== 'done').length;
+  const totalChatMessages = chatStoreRef.current?.countMessagesForOffice(activeOffice.id) ?? chatMessages.length;
   const canHire = activeOffice.agents.length < 6;
   const hasExamplePrompt =
     activeOffice.templateKey === 'dev-squad' || activeOffice.templateKey === 'research-studio';
@@ -612,6 +887,8 @@ export default function HomePage() {
         activeOfficeId={activeOffice.id}
         mode={mode}
         hasAnyKeyOrEnv={hasAnyKeyOrEnv}
+        openTasksCount={openTasksCount}
+        sfxEnabled={sfxEnabled}
         onThemeChange={handleThemeChange}
         onSelectOffice={handleSelectOffice}
         onCreateOffice={handleCreateOffice}
@@ -624,6 +901,9 @@ export default function HomePage() {
         onLocaleChange={handleLocaleChange}
         onOpenApiKeys={() => setKeysModalOpen(true)}
         onOpenHistory={() => setHistoryModalOpen(true)}
+        onOpenKanban={() => setKanbanModalOpen(true)}
+        onOpenAnalytics={() => setAnalyticsModalOpen(true)}
+        onToggleSfx={handleToggleSfx}
       />
 
       {/* Floating Toast Notification */}
@@ -738,6 +1018,9 @@ export default function HomePage() {
               run={run}
               selectedAgentId={selectedAgentId}
               activeTab={activeTab}
+              mode={mode}
+              chatMessages={chatMessages}
+              isChatStreaming={isChatStreaming}
               onTabChange={(tab) => {
                 setActiveTab(tab);
                 setMobileTab(tab);
@@ -756,6 +1039,10 @@ export default function HomePage() {
               onMoveAgent={handleMoveAgent}
               onRemoveAgent={handleRemoveAgent}
               onUpdateOfficeDefaults={handleUpdateOfficeDefaults}
+              onSendChatMessage={(txt) => void handleSendChatMessage(txt)}
+              onStopChat={handleStopChat}
+              onClearChat={handleClearChat}
+              onLaunchPromptFromChat={handleLaunchPromptFromChat}
             />
           </div>
         </aside>
@@ -935,6 +1222,9 @@ export default function HomePage() {
               run={run}
               selectedAgentId={selectedAgentId}
               activeTab={activeTab}
+              mode={mode}
+              chatMessages={chatMessages}
+              isChatStreaming={isChatStreaming}
               onTabChange={(tab) => {
                 setActiveTab(tab);
                 setMobileTab(tab);
@@ -953,6 +1243,10 @@ export default function HomePage() {
               onMoveAgent={handleMoveAgent}
               onRemoveAgent={handleRemoveAgent}
               onUpdateOfficeDefaults={handleUpdateOfficeDefaults}
+              onSendChatMessage={(txt) => void handleSendChatMessage(txt)}
+              onStopChat={handleStopChat}
+              onClearChat={handleClearChat}
+              onLaunchPromptFromChat={handleLaunchPromptFromChat}
             />
           </div>
         </div>
@@ -961,7 +1255,7 @@ export default function HomePage() {
       {/* Mobile Native-Style Bottom Tab Navigation (< lg) */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t backdrop-blur-2xl lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t backdrop-blur-2xl lg:hidden"
         style={{
           backgroundColor: 'var(--surface)',
           borderColor: 'var(--border)',
@@ -983,14 +1277,20 @@ export default function HomePage() {
               dot: isBusy,
             },
             {
+              id: 'chat' as const,
+              label: t(locale, 'inspector.tabChat'),
+              icon: MessageSquare,
+              dot: isChatStreaming,
+            },
+            {
               id: 'deliverables' as const,
-              label: t(locale, 'inspector.tabDeliverables'),
+              label: t(locale, 'inspector.tabDeliverablesShort'),
               icon: FileText,
               dot: hasDeliverables,
             },
             {
               id: 'config' as const,
-              label: t(locale, 'inspector.tabConfig'),
+              label: t(locale, 'inspector.tabConfigShort'),
               icon: Settings,
               dot: false,
             },
@@ -1003,7 +1303,7 @@ export default function HomePage() {
               key={item.id}
               type="button"
               onClick={() => handleMobileTabChange(item.id)}
-              className="relative flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-medium"
+              className="relative flex flex-col items-center justify-center gap-1 px-1 py-2.5 text-[10.5px] font-medium"
               style={{
                 color: active ? 'var(--accent)' : 'var(--muted)',
                 fontWeight: active ? 600 : 500,
@@ -1011,12 +1311,12 @@ export default function HomePage() {
             >
               {active && (
                 <span
-                  className="absolute inset-x-3 top-0 h-[2.5px] rounded-b-full"
+                  className="absolute inset-x-2.5 top-0 h-[2.5px] rounded-b-full"
                   style={{ backgroundColor: 'var(--accent)' }}
                 />
               )}
               <span className="relative">
-                <Icon className="h-[19px] w-[19px]" />
+                <Icon className="h-[18px] w-[18px]" />
                 {item.dot && (
                   <span
                     className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full"
@@ -1036,6 +1336,35 @@ export default function HomePage() {
       </nav>
 
       {/* Modals */}
+      <KanbanModal
+        open={kanbanModalOpen}
+        locale={locale}
+        office={activeOffice}
+        tasks={tasks}
+        isRunBusy={isBusy}
+        onClose={() => setKanbanModalOpen(false)}
+        onCreateTask={handleCreateTask}
+        onMoveTask={handleMoveTask}
+        onDeleteTask={handleDeleteTask}
+        onLaunchTask={handleLaunchTaskFromKanban}
+      />
+
+      <AnalyticsModal
+        open={analyticsModalOpen}
+        locale={locale}
+        office={activeOffice}
+        runs={runsHistory}
+        activeRun={run}
+        tasks={tasks}
+        totalChatMessages={totalChatMessages}
+        onClose={() => setAnalyticsModalOpen(false)}
+        onSelectRun={(historical) => {
+          orchestratorRef.current?.loadHistoricalRun(historical);
+          setActiveTab('deliverables');
+          setMobileTab('deliverables');
+          setDrawerOpen(true);
+        }}
+      />
       <ApiKeysModal
         open={keysModalOpen}
         locale={locale}

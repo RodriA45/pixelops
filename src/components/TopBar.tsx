@@ -2,9 +2,11 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  BarChart3,
   CopyPlus,
   Download,
   History,
+  Kanban,
   KeyRound,
   Moon,
   MoreHorizontal,
@@ -14,6 +16,8 @@ import {
   Sun,
   Trash2,
   Upload,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import type { Locale, OfficeConfig, RunMode, ThemeMode } from '@/lib/types';
 import { t } from '@/lib/i18n';
@@ -25,6 +29,8 @@ interface TopBarProps {
   activeOfficeId: string;
   mode: RunMode;
   hasAnyKeyOrEnv: boolean;
+  openTasksCount: number;
+  sfxEnabled: boolean;
   onThemeChange: (theme: ThemeMode) => void;
   onSelectOffice: (officeId: string) => void;
   onCreateOffice: () => void;
@@ -37,6 +43,9 @@ interface TopBarProps {
   onLocaleChange: (locale: Locale) => void;
   onOpenApiKeys: () => void;
   onOpenHistory: () => void;
+  onOpenKanban: () => void;
+  onOpenAnalytics: () => void;
+  onToggleSfx: () => void;
 }
 
 export function TopBar({
@@ -46,6 +55,8 @@ export function TopBar({
   activeOfficeId,
   mode,
   hasAnyKeyOrEnv,
+  openTasksCount,
+  sfxEnabled,
   onThemeChange,
   onSelectOffice,
   onCreateOffice,
@@ -58,6 +69,9 @@ export function TopBar({
   onLocaleChange,
   onOpenApiKeys,
   onOpenHistory,
+  onOpenKanban,
+  onOpenAnalytics,
+  onToggleSfx,
 }: TopBarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [mobileSettingsOpen, setMobileSettingsOpen] = useState(false);
@@ -270,14 +284,57 @@ export function TopBar({
             </button>
           </div>
 
+          {/* Kanban Board Button */}
+          <button
+            type="button"
+            onClick={onOpenKanban}
+            className="app-btn-secondary inline-flex h-9 items-center gap-1.5 rounded-[10px] px-3 text-[13px] font-medium"
+          >
+            <Kanban className="h-4 w-4" style={{ color: 'var(--accent)' }} />
+            <span>{t(locale, 'topbar.board')}</span>
+            {openTasksCount > 0 && (
+              <span
+                className="rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold"
+                style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+              >
+                {openTasksCount}
+              </span>
+            )}
+          </button>
+
+          {/* Office Analytics Button */}
+          <button
+            type="button"
+            onClick={onOpenAnalytics}
+            className="app-btn-secondary inline-flex h-9 items-center gap-1.5 rounded-[10px] px-3 text-[13px] font-medium"
+          >
+            <BarChart3 className="h-4 w-4" style={{ color: 'var(--ios-green)' }} />
+            <span>{t(locale, 'topbar.analytics')}</span>
+          </button>
+
           {/* History Button */}
           <button
             type="button"
             onClick={onOpenHistory}
-            className="app-btn-secondary inline-flex h-9 items-center gap-1.5 rounded-[10px] px-3.5 text-[13px] font-medium"
+            className="app-btn-secondary inline-flex h-9 items-center gap-1.5 rounded-[10px] px-3 text-[13px] font-medium"
           >
             <History className="h-4 w-4" style={{ color: 'var(--muted)' }} />
             <span>{t(locale, 'topbar.history')}</span>
+          </button>
+
+          {/* Subtle Sound Effects Toggle */}
+          <button
+            type="button"
+            onClick={onToggleSfx}
+            aria-label={sfxEnabled ? t(locale, 'topbar.sfxOn') : t(locale, 'topbar.sfxOff')}
+            title={sfxEnabled ? t(locale, 'topbar.sfxOn') : t(locale, 'topbar.sfxOff')}
+            className="app-btn-secondary inline-flex h-9 w-9 items-center justify-center rounded-[10px]"
+          >
+            {sfxEnabled ? (
+              <Volume2 className="h-4 w-4" style={{ color: 'var(--accent)' }} />
+            ) : (
+              <VolumeX className="h-4 w-4" style={{ color: 'var(--muted)' }} />
+            )}
           </button>
 
           {/* Independent Light / Dark Theme Switcher */}
@@ -346,8 +403,17 @@ export function TopBar({
           </button>
         </div>
 
-        {/* Mobile Right Compact Controls (< lg): History + Settings Popover */}
+        {/* Mobile Right Compact Controls (< lg): Kanban + History + Settings Popover */}
         <div className="flex shrink-0 items-center gap-1.5 lg:hidden">
+          <button
+            type="button"
+            onClick={onOpenKanban}
+            aria-label={t(locale, 'topbar.board')}
+            className="app-btn-secondary relative inline-flex h-8 w-8 items-center justify-center rounded-[10px]"
+          >
+            <Kanban className="h-4 w-4" style={{ color: 'var(--accent)' }} />
+          </button>
+
           <button
             type="button"
             onClick={onOpenHistory}
@@ -444,6 +510,33 @@ export function TopBar({
                       EN
                     </button>
                   </div>
+                </div>
+
+                {/* Analytics & Sound Effects Shortcuts */}
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileSettingsOpen(false);
+                      onOpenAnalytics();
+                    }}
+                    className="app-btn-secondary flex items-center justify-center gap-1.5 rounded-[10px] px-2.5 py-2 font-medium"
+                  >
+                    <BarChart3 className="h-3.5 w-3.5" style={{ color: 'var(--ios-green)' }} />
+                    <span>{t(locale, 'topbar.analytics')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onToggleSfx}
+                    className="app-btn-secondary flex items-center justify-center gap-1.5 rounded-[10px] px-2.5 py-2 font-medium"
+                  >
+                    {sfxEnabled ? (
+                      <Volume2 className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
+                    ) : (
+                      <VolumeX className="h-3.5 w-3.5" style={{ color: 'var(--muted)' }} />
+                    )}
+                    <span>SFX</span>
+                  </button>
                 </div>
 
                 {/* API Keys Shortcut */}

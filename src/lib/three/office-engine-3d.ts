@@ -614,6 +614,22 @@ export class OfficeEngine3D {
         }
         break;
       }
+      case 'agent_chat_reply': {
+        const actor = this.actors.get(event.agentId);
+        if (actor) {
+          if (event.phase === 'start') {
+            actor.speechText = 'Respondiendo...';
+            actor.speechUntil = this.elapsed + 6;
+            if (actor.status === 'idle') {
+              this.spawnBurstPulse(actor.config.deskSlot, 0x38bdf8);
+            }
+          } else {
+            actor.speechText = '¡Te respondí!';
+            actor.speechUntil = this.elapsed + 2.4;
+          }
+        }
+        break;
+      }
       case 'run_completed':
       case 'run_cancelled': {
         for (const actor of this.actors.values()) {

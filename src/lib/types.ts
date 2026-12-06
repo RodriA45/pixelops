@@ -83,6 +83,31 @@ export interface WorkflowRun {
   finishedAt?: string;
 }
 
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  createdAt: string;
+  mode?: RunMode;
+  usage?: TokenUsage;
+}
+
+export type KanbanColumnId = 'backlog' | 'in_progress' | 'review' | 'done';
+export type TaskPriority = 'high' | 'medium' | 'low';
+
+export interface KanbanTask {
+  id: string;
+  officeId: string;
+  title: string;
+  prompt: string;
+  column: KanbanColumnId;
+  priority: TaskPriority;
+  assigneeAgentId?: string;
+  linkedRunId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface ProviderKeyMap {
   google?: string;
   openai?: string;
@@ -104,5 +129,6 @@ export type OfficeEvent =
   | { type: 'agent_handoff'; runId: string; fromAgentId: string; toAgentId: string; toDeskSlot: DeskSlot }
   | { type: 'agent_completed'; runId: string; agentId: string }
   | { type: 'agent_error'; runId: string; agentId: string; message: string }
+  | { type: 'agent_chat_reply'; agentId: string; phase: 'start' | 'done' }
   | { type: 'run_completed'; runId: string }
   | { type: 'run_cancelled'; runId: string };

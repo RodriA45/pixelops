@@ -18,18 +18,21 @@ import {
 import type {
   AgentConfig,
   AvatarId,
+  ChatMessage,
   DeskSlot,
   Locale,
   OfficeConfig,
   ProviderId,
+  RunMode,
   WorkflowRun,
 } from '@/lib/types';
 import { t, type I18nKey } from '@/lib/i18n';
 import { PROVIDER_CATALOG, PROVIDER_LIST, resolveAgentModel } from '@/lib/providers';
 import { AVATAR_IDS } from '@/lib/templates';
+import { AgentChatView } from '@/components/AgentChatView';
 import { MarkdownView } from '@/components/MarkdownView';
 
-export type InspectorTab = 'live' | 'deliverables' | 'config';
+export type InspectorTab = 'live' | 'chat' | 'deliverables' | 'config';
 
 const AVATAR_CARD_BG: Record<AvatarId, string> = {
   cobalt: '#60a5fa',
@@ -46,6 +49,9 @@ interface InspectorPanelProps {
   run: WorkflowRun | null;
   selectedAgentId: string | null;
   activeTab: InspectorTab;
+  mode: RunMode;
+  chatMessages: ChatMessage[];
+  isChatStreaming: boolean;
   onTabChange: (tab: InspectorTab) => void;
   onApprove: () => void;
   onRequestRevision: (feedback: string) => void;
@@ -55,6 +61,10 @@ interface InspectorPanelProps {
   onMoveAgent: (agentId: string, direction: 'up' | 'down') => void;
   onRemoveAgent: (agentId: string) => void;
   onUpdateOfficeDefaults: (provider: ProviderId, model: string) => void;
+  onSendChatMessage: (text: string) => void;
+  onStopChat: () => void;
+  onClearChat: () => void;
+  onLaunchPromptFromChat: (prompt: string) => void;
 }
 
 function formatDuration(start?: string, end?: string): string {
@@ -83,6 +93,9 @@ export function InspectorPanel({
   run,
   selectedAgentId,
   activeTab,
+  mode,
+  chatMessages,
+  isChatStreaming,
   onTabChange,
   onApprove,
   onRequestRevision,
@@ -92,6 +105,10 @@ export function InspectorPanel({
   onMoveAgent,
   onRemoveAgent,
   onUpdateOfficeDefaults,
+  onSendChatMessage,
+  onStopChat,
+  onClearChat,
+  onLaunchPromptFromChat,
 }: InspectorPanelProps) {
   const [feedback, setFeedback] = useState('');
   const [copiedFinal, setCopiedFinal] = useState(false);
@@ -220,14 +237,15 @@ export function InspectorPanel({
     <div className="app-card flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-[18px]">
       {/* Desktop Underline Tab Bar (Hidden on mobile where bottom nav handles tabs) */}
       <div
-        className="hidden shrink-0 grid-cols-3 border-b text-sm lg:grid"
+        className="hidden shrink-0 grid-cols-4 border-b text-[13px] lg:grid"
         style={{ borderColor: 'var(--border)' }}
       >
         {(
           [
             { id: 'live', label: t(locale, 'inspector.tabLive') },
-            { id: 'deliverables', label: t(locale, 'inspector.tabDeliverables') },
-            { id: 'config', label: t(locale, 'inspector.tabConfig') },
+            { id: 'chat', label: t(locale, 'inspector.tabChat') },
+            { id: 'deliverables', label: t(locale, 'inspector.tabDeliverablesShort') },
+            { id: 'config', label: t(locale, 'inspector.tabConfigShort') },
           ] as const
         ).map((tab) => {
           const active = activeTab === tab.id;
@@ -254,7 +272,29 @@ export function InspectorPanel({
         })}
       </div>
 
-      {/* Content */}
+      {/* Chat View handles its own internal flex scrolling & sticky composer */}
+      {activeTab === 'chat' ? (
+        <div className="min-h-0 flex-1">
+          {selectedAgent ? (
+            <AgentChatView
+              agent={selectedAgent}
+              locale={locale}
+              mode={mode}
+              messages={chatMessages}
+              isStreaming={isChatStreaming}
+              onSendMessage={onSendChatMessage}
+              onStopStreaming={onStopChat}
+              onClearThread={onClearChat}
+              onLaunchAsMission={onLaunchPromptFromChat}
+            />
+          ) : (
+            <p className="p-4 text-xs" style={{ color: 'var(--muted)' }}>
+              {t(locale, 'inspector.noAgentSelected')}
+            </p>
+          )}
+        </div>
+      ) : (
+      /* Content */
       <div className="min-h-0 flex-1 overflow-y-auto p-3.5 sm:p-4">
         {activeTab === 'live' && (
           <div className="flex h-full flex-col gap-3.5">
@@ -811,6 +851,7 @@ export function InspectorPanel({
           </form>
         )}
       </div>
+      )}
 
       {/* Pinned Human-in-the-Loop Approval Footer (Visible immediately without scrolling!) */}
       {activeTab === 'live' && selectedAgent && isWaitingForThisAgent && (
