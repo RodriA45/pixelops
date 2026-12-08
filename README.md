@@ -1,18 +1,106 @@
+<div align="center">
+
 # PixelOps
 
-Interactive 3D virtual office for orchestrating multi-step AI agent teams in the browser. Run workflows in zero-cost Demo Mode with zero signup, or connect your own Gemini, OpenAI, or Anthropic API key.
+Interactive 3D virtual office for orchestrating multi-step AI agent teams in the browser.  
+Run workflows in zero-cost Demo Mode with zero signup, or bring your own Gemini, OpenAI, or Anthropic API key.
 
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=next.js)
 ![Three.js](https://img.shields.io/badge/Three.js-0.187-000000?style=flat-square&logo=three.js)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Vercel AI SDK](https://img.shields.io/badge/Vercel%20AI%20SDK-latest-000000?style=flat-square&logo=vercel)
+![Live on Vercel](https://img.shields.io/badge/Live-pixelops--navy.vercel.app-0F172A?style=flat-square&logo=vercel)
 ![Demo Mode](https://img.shields.io/badge/Demo%20Mode-%240%20Free-16A34A?style=flat-square)
 
-[English](#english) | [Español](#espanol) | [Live Demo](https://pixelops-navy.vercel.app) | [Deploy on Vercel](https://vercel.com/new/clone?repository-url=https://github.com/RodriA45/pixelops)
+[Live Demo](https://pixelops-navy.vercel.app) · [English](#english) · [Español](#espanol) · [3D Scenes](#3d-environments) · [Features](#workspace-features) · [Architecture](#architecture)
+
+<br />
+
+<a href="https://pixelops-navy.vercel.app">
+  <img src="docs/media/hero-penthouse.jpg" alt="PixelOps 3D Penthouse running a multi-agent workflow with human-in-the-loop approval" width="100%" />
+</a>
+
+<sub>Multi-agent workflow executing live in the 3D Penthouse scene with active conduit lighting and human-in-the-loop review gates.</sub>
+
+</div>
 
 ---
 
-## Architecture Overview
+<a id="3d-environments"></a>
+## 3D Environments / Escenarios 3D
+
+Switch scenes live in Dark or Light mode with preset camera angles (`Overview`, `Engineering`, `Executive`, `Lounge`) and full orbit controls.
+
+<table>
+  <tr>
+    <td width="33.3%" align="center" valign="top">
+      <img src="docs/media/scene-penthouse.jpg" alt="Penthouse 3D dark high-rise executive suite" width="100%" />
+      <br />
+      <strong>Penthouse</strong>
+      <br />
+      <sub>Dark glass high-rise executive suite surrounded by illuminated city skyline towers, lounge sofa, coffee bar, and glass leadership office.</sub>
+    </td>
+    <td width="33.3%" align="center" valign="top">
+      <img src="docs/media/scene-estudio.jpg" alt="Estudio daylight modern loft 3D scene" width="100%" />
+      <br />
+      <strong>Estudio</strong>
+      <br />
+      <sub>Daylight loft with hardwood floors, exterior roads and trees, open ping-pong collaboration corner, glass partitions, and command wall.</sub>
+    </td>
+    <td width="33.3%" align="center" valign="top">
+      <img src="docs/media/scene-maqueta.jpg" alt="Maqueta tactile studio diorama 3D scene" width="100%" />
+      <br />
+      <strong>Maqueta</strong>
+      <br />
+      <sub>Tactile brick studio diorama featuring a reception desk, round strategy table, hinged interior door, and modular stud perimeter walls.</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+<a id="workspace-features"></a>
+## Workspace Features / Funciones del Espacio
+
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/media/feature-welcome.jpg" alt="Welcome workspace selector showing 5 starter templates" width="100%" />
+      <br />
+      <strong>Starter Workspaces (5 Templates)</strong>
+      <br />
+      <sub>Pick a pre-configured team on first visit: Creative & Social Studio, Business Launch, Personal & Travel Planner, Study & Research, or Dev Squad.</sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/media/feature-chat.jpg" alt="1-on-1 agent chat panel with 3D desk reaction" width="100%" />
+      <br />
+      <strong>Direct 1-on-1 Agent Chat</strong>
+      <br />
+      <sub>Message any agent inside the Inspector panel using shared mission context, live 3D desk speech cues, and one-click promotion to a full pipeline mission.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/media/feature-kanban.jpg" alt="Synchronized Kanban mission board in dark mode" width="100%" />
+      <br />
+      <strong>Synchronized Kanban Board</strong>
+      <br />
+      <sub>Organize tasks across Backlog, In Progress, Review, and Done columns with drag-and-drop and direct launch into the 3D pipeline.</sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/media/feature-analytics.jpg" alt="Office analytics modal showing completion rate, token split, and $0 demo cost" width="100%" />
+      <br />
+      <strong>Live Token & Cost Analytics</strong>
+      <br />
+      <sub>Track mission completion rate, token breakdown per agent, provider distribution, and estimated USD spend versus zero-cost Demo runs.</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+<a id="architecture"></a>
+## Architecture / Arquitectura
 
 ```mermaid
 flowchart LR
@@ -35,7 +123,7 @@ flowchart LR
     SDK["Vercel AI SDK (Gemini Free Tier / OpenAI / Anthropic)"]
   end
 
-  UI -->|"Step / Chat + Optional BYOK Header"| RunAPI
+  UI -->|"Workflow Step + Optional BYOK Header"| RunAPI
   UI -->|"Direct Agent Message"| ChatAPI
   UI --> StatusAPI
   RunAPI --> Demo
@@ -49,40 +137,32 @@ flowchart LR
 <a id="english"></a>
 ## English
 
-PixelOps renders an interactive WebGL office where specialized AI agents work at stationed desks, hand off deliverables step by step, pause for human-in-the-loop approval when requested, and communicate both in pipeline workflows and 1-on-1 chat threads.
+PixelOps renders an interactive WebGL office where specialized AI agents work at stationed desks, hand off deliverables sequentially, pause for human-in-the-loop approval when configured, and respond in both pipeline workflows and 1-on-1 chat threads.
 
-### Key Capabilities
+### Core Capabilities
 
-- **Multi-stage Agent Orchestration:** Run sequential pipelines across custom or prebuilt teams with live status transitions (`idle`, `working`, `waiting_approval`, `done`) reflected in the 3D scene.
-- **Human-in-the-Loop Gates:** Inspect outputs between stages, request revisions with inline feedback, or approve delivery to trigger the next handoff.
-- **1-on-1 Agent Chat:** Message any agent directly inside the inspector panel with shared mission context and 3D desk reaction cues.
-- **Synchronized Kanban Board:** Manage missions across backlog, in-progress, review, and done columns with drag-and-drop and one-click workflow launch.
-- **Live Token & Cost Analytics:** Track simulated (`$0`) vs. real API runs, token usage, per-agent leaderboard stats, and recent mission logs.
-- **Bilingual UI & Theme Support:** Switch between Spanish (`ES`) and English (`EN`), Light and Dark mode, desktop and mobile (`390px+`) layouts, plus optional synthesized Web Audio feedback (muted by default).
-
-### 3D Environments
-
-| Scene | Architectural Style | Visual Highlights |
-| --- | --- | --- |
-| **Penthouse** | Dark glass high-rise executive suite | Lit city skyline towers, dark wood desks, monitor wall, lounge sofa, coffee bar, and executive glass room |
-| **Estudio** | Daylight modern loft | Wood flooring, exterior trees and roads, open collaboration ping-pong table, glass partition, and command screen |
-| **Maqueta** | Tactile brick studio diorama | Studio backdrop, reception area, round strategy table, hinged interior door, and modular brick perimeter walls |
+- **Multi-Stage Pipeline Orchestration:** Execute sequential tasks across custom or template teams with live status transitions (`idle`, `working`, `waiting_approval`, `done`) synchronized to the 3D scene.
+- **Human-in-the-Loop Review Gates:** Inspect Markdown deliverables between stages, submit inline revision feedback, or approve delivery to trigger the next handoff.
+- **1-on-1 Agent Chat:** Conclude quick follow-ups or exploratory prompts directly with any team member while keeping recent workspace deliverables in context.
+- **Synchronized Kanban Board:** Manage missions across Backlog, In Progress, Review, and Done columns, and launch cards directly into the active 3D office.
+- **Token & Spend Telemetry:** Inspect completion rate, per-agent token consumption, Demo (`$0.0000`) vs. Real Mode splits, and recent mission logs.
+- **Responsive, Bilingual, Accessible:** Full Spanish (`ES`) and English (`EN`) localization, Dark and Light themes, desktop and mobile (`390px+`) layouts, and optional Web Audio sound cues (muted by default).
 
 ### Starter Workspaces (5 Templates)
 
 | Template Key | Focus | Included Agents |
 | --- | --- | --- |
-| `creative-studio` | Content strategy, short-form video scripts, and copywriting | Creative Strategist, Scriptwriter, Editor |
+| `creative-studio` | Content strategy, short-form video scripts, and copywriting | Content Strategist, Scriptwriter, Brand Editor |
 | `business-launch` | Value proposition, pricing model, and launch playbook | Product Strategist, Growth Marketer, Operations Lead |
 | `life-planner` | Day-by-day travel itineraries, budgets, and checklists | Trip Planner, Budget Analyst, Logistics Coordinator |
-| `research-studio` | Structured topic synthesis, Feynman breakdowns, and flashcards | Lead Researcher, Synthesizer, Study Coach |
+| `research-studio` | Active-recall study plans, Feynman breakdowns, and flashcards | Lead Researcher, Synthesizer, Study Coach |
 | `dev-squad` | Software architecture, TypeScript implementation, and QA review | Architect, Developer, Reviewer & QA |
 
 ### Execution Modes & Providers
 
 | Mode | Auth Requirement | Cost | Notes |
 | --- | --- | --- | --- |
-| **Demo Mode** | None | `$0` | Runs deterministic bilingual workflows immediately in any browser with zero setup |
+| **Demo Mode** | None | `$0` | Runs deterministic bilingual workflows and chat immediately in the browser with zero setup |
 | **Google Gemini** | BYOK or `GOOGLE_GENERATIVE_AI_API_KEY` | Free tier available | Recommended live option via Google AI Studio (no credit card required on free tier) |
 | **OpenAI** | BYOK or `OPENAI_API_KEY` | Pay-as-you-go | Uses user-provided or server-configured key via `@ai-sdk/openai` |
 | **Anthropic** | BYOK or `ANTHROPIC_API_KEY` | Pay-as-you-go | Uses user-provided or server-configured key via `@ai-sdk/anthropic` |
@@ -91,12 +171,14 @@ PixelOps renders an interactive WebGL office where specialized AI agents work at
 <summary>Repository Layout</summary>
 
 ```text
+docs/
+  media/                        # Production WebGL screenshots used in documentation
 src/
   app/
     api/
       agent/chat/route.ts       # Direct 1-on-1 agent conversation endpoint
       agent/run/route.ts        # Sequential workflow step execution endpoint
-      providers/status/route.ts # Server-side env var availability check (never leaks keys)
+      providers/status/route.ts # Server-side env var availability check (never exposes keys)
     globals.css                 # Light/Dark CSS tokens and layout styling
     layout.tsx                  # Root layout, metadata, fonts
     manifest.ts                 # PWA web app manifest
@@ -120,11 +202,11 @@ tests/                          # Vitest test suite (44 tests covering state, i1
 </details>
 
 <details>
-<summary>Privacy and BYOK Key Handling</summary>
+<summary>Privacy & BYOK Key Handling</summary>
 
-- All workspaces, tasks, chat histories, and API keys are stored locally in the browser via `localStorage`.
-- When running in Real Mode with a browser-supplied key, the key is sent over HTTPS in request headers exclusively for that stateless API call and is never logged or persisted on the server.
-- No database or external auth service is required to run or host the application.
+- All workspaces, Kanban tasks, chat histories, and BYOK keys are stored locally in the browser via `localStorage`.
+- When running Real Mode with a browser-supplied key, the key is transmitted over HTTPS solely for that stateless API request and is never persisted or logged on the server.
+- No database or third-party authentication service is required to self-host or use PixelOps.
 
 </details>
 
@@ -146,11 +228,11 @@ Verification commands:
 
 ```bash
 npm run typecheck   # TypeScript strict check (tsc --noEmit)
-npm test            # Vitest suite
+npm test            # Vitest suite (44 tests)
 npm run build       # Production Next.js bundle check
 ```
 
-Optional environment variables (`.env.local`, copied from `.env.example`) if you want to provide shared server-side keys instead of browser BYOK:
+Optional environment variables (`.env.local`, copied from `.env.example`) if you want shared server-side keys instead of per-visitor browser BYOK:
 
 ```env
 GOOGLE_GENERATIVE_AI_API_KEY=
@@ -162,13 +244,13 @@ ANTHROPIC_API_KEY=
 
 ### One-Click Free Deploy (Vercel Hobby)
 
-PixelOps requires zero database setup and zero mandatory environment variables.
+PixelOps requires zero database provisioning and zero mandatory environment variables.
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/RodriA45/pixelops)
 
 1. Click **Deploy with Vercel** (or import `RodriA45/pixelops` from `vercel.com/new`).
 2. Keep the default **Next.js** framework preset.
-3. Deploy on the Hobby plan (`$0`) — Demo Mode works out of the box, and visitors can optionally add their own free Google AI Studio key from the in-app settings modal.
+3. Deploy on the Hobby plan (`$0`) — Demo Mode works out of the box, and visitors can add their own free Google AI Studio key anytime from the in-app **API Keys** modal.
 
 ---
 
@@ -179,29 +261,21 @@ PixelOps es una oficina virtual 3D en el navegador para coordinar equipos de age
 
 ### Capacidades principales
 
-- **Orquestación de agentes por etapas:** Ejecutá flujos secuenciales con transiciones en vivo en la escena 3D (`libre`, `trabajando`, `esperando aprobación`, `listo`).
-- **Control humano entre pasos:** Revisá los entregables de cada agente, pedí ajustes con comentarios o aprobá para pasar la posta al siguiente miembro del equipo.
-- **Chat directo 1-a-1 por agente:** Conversá con cualquier agente desde el panel lateral manteniendo el contexto de la oficina y activando reacciones visuales en su escritorio 3D.
-- **Tablero Kanban sincronizado:** Organizá misiones entre columnas (*Pendiente*, *En curso*, *En revisión*, *Hecho*) con drag-and-drop y lanzamiento directo del flujo 3D.
-- **Métricas en tiempo real:** Visualizá consumo estimado, tokens, ranking por agente y comparativa entre corridas Demo (`$0`) y Modo Real.
-- **Bilingüe y responsive:** Interfaz completa en español (`ES`) e inglés (`EN`), tema claro/oscuro, soporte móvil (`390px+`) y efectos de sonido Web Audio opcionales (silenciados por defecto).
-
-### Escenarios 3D disponibles
-
-| Escena | Estilo arquitectónico | Detalles incluidos |
-| --- | --- | --- |
-| **Penthouse** | Suite ejecutiva nocturna en rascacielos | Torres iluminadas de fondo, escritorios oscuros, pared de monitoreo, sillón lounge, barra de café y oficina vidriada |
-| **Estudio** | Loft moderno con luz de día | Piso de madera, árboles y calles exteriores, mesa de ping-pong, tabique vidriado y pantalla central |
-| **Maqueta** | Estudio táctil estilo bloques de ladrillo | Fondo de estudio, recepción, mesa circular de estrategia, puerta interior abatible y muros perimetrales modulares |
+- **Orquestación de agentes por etapas:** Ejecutá flujos secuenciales con transiciones en vivo sincronizadas en el escenario 3D (`libre`, `trabajando`, `esperando aprobación`, `listo`).
+- **Control humano entre pasos:** Revisá los entregables en Markdown de cada agente, pedí ajustes con feedback puntual o aprobá para pasar la posta al siguiente miembro.
+- **Chat directo 1-a-1 por agente:** Conversá con cualquier integrante desde el panel lateral manteniendo el contexto reciente de la oficina, con burbujas en su escritorio 3D y promoción directa a misión.
+- **Tablero Kanban sincronizado:** Organizá tareas entre *Backlog*, *En progreso*, *En revisión* y *Completado* con drag-and-drop y lanzamiento directo al flujo 3D.
+- **Métricas en tiempo real:** Visualizá tasa de éxito, consumo de tokens por agente, distribución por proveedor y comparativa entre Modo Demo (`$0.0000`) y Modo Real.
+- **Bilingüe, responsivo y con temas:** Interfaz completa en español (`ES`) e inglés (`EN`), modo oscuro y claro, diseño adaptable a móviles (`390px+`) y sonidos Web Audio opcionales (silenciados por defecto).
 
 ### Plantillas iniciales (5 espacios de trabajo)
 
 | Clave | Enfoque | Equipo incluido |
 | --- | --- | --- |
-| `creative-studio` | Estrategia de contenido, guiones cortos y redacción | Estratega Creativo, Guionista, Editor |
+| `creative-studio` | Estrategia de contenido, guiones cortos y redacción | Estratega de Contenido, Guionista & Copywriter, Editora de Marca |
 | `business-launch` | Propuesta de valor, precios y plan de lanzamiento | Estratega de Producto, Growth Marketer, Operaciones |
 | `life-planner` | Itinerarios día por día, presupuestos y listas de viaje | Planificador de Viajes, Analista de Presupuesto, Logística |
-| `research-studio` | Resúmenes estructurados, técnica Feynman y flashcards | Investigador Principal, Sintetizador, Tutor |
+| `research-studio` | Planes con memoria activa, técnica Feynman y flashcards | Investigador Principal, Sintetizador, Tutor de Estudio |
 | `dev-squad` | Arquitectura de software, código TypeScript y revisión QA | Arquitecta, Desarrollador, Reviewer & QA |
 
 ### Modos de ejecución y proveedores
@@ -217,6 +291,8 @@ PixelOps es una oficina virtual 3D en el navegador para coordinar equipos de age
 <summary>Estructura del repositorio</summary>
 
 ```text
+docs/
+  media/                        # Capturas de producción integradas en la documentación
 src/
   app/
     api/
@@ -272,7 +348,7 @@ Comandos de verificación:
 
 ```bash
 npm run typecheck   # Validación estricta de TypeScript
-npm test            # Suite de tests en Vitest
+npm test            # Suite de tests en Vitest (44 tests)
 npm run build       # Compilación de producción Next.js
 ```
 
@@ -294,4 +370,4 @@ No necesita base de datos ni variables de entorno obligatorias (`$0` en plan Hob
 
 1. Hacé clic en **Deploy with Vercel** o importá `RodriA45/pixelops` desde `vercel.com/new`.
 2. Dejá el preset **Next.js** por defecto sin agregar variables obligatorias.
-3. Desplegá en plan **Hobby** (`$0`): el Modo Demo queda funcionando al instante y cada visitante puede cargar su clave gratuita de Google AI Studio desde el botón de API Keys.
+3. Desplegá en plan **Hobby** (`$0`): el Modo Demo queda funcionando al instante y cada visitante puede cargar su clave gratuita de Google AI Studio desde el botón de **API Keys**.
