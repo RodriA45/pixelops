@@ -5,6 +5,7 @@ import {
   BarChart3,
   CopyPlus,
   Download,
+  HelpCircle,
   History,
   Kanban,
   KeyRound,
@@ -46,6 +47,7 @@ interface TopBarProps {
   onOpenKanban: () => void;
   onOpenAnalytics: () => void;
   onToggleSfx: () => void;
+  onOpenGuide: () => void;
 }
 
 export function TopBar({
@@ -72,6 +74,7 @@ export function TopBar({
   onOpenKanban,
   onOpenAnalytics,
   onToggleSfx,
+  onOpenGuide,
 }: TopBarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [mobileSettingsOpen, setMobileSettingsOpen] = useState(false);
@@ -385,6 +388,17 @@ export function TopBar({
             </button>
           </div>
 
+          {/* Quick Welcome Guide */}
+          <button
+            type="button"
+            onClick={onOpenGuide}
+            aria-label={t(locale, 'topbar.guide')}
+            title={t(locale, 'topbar.guide')}
+            className="app-btn-secondary inline-flex h-9 w-9 items-center justify-center rounded-[10px]"
+          >
+            <HelpCircle className="h-4 w-4" style={{ color: 'var(--text-2)' }} />
+          </button>
+
           {/* API Keys Settings Gear Button */}
           <button
             type="button"
@@ -539,7 +553,19 @@ export function TopBar({
                   </button>
                 </div>
 
-                {/* API Keys Shortcut */}
+                {/* API Keys & Guide Shortcuts */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileSettingsOpen(false);
+                    onOpenGuide();
+                  }}
+                  className="app-btn-secondary flex w-full items-center gap-2 rounded-[10px] px-3 py-2 font-medium"
+                >
+                  <HelpCircle className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
+                  <span>{t(locale, 'topbar.guide')}</span>
+                </button>
+
                 <button
                   type="button"
                   onClick={() => {

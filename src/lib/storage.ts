@@ -10,7 +10,7 @@ import type {
   ThemeMode,
   WorkflowRun,
 } from '@/lib/types';
-import { createSeededOffices } from '@/lib/templates';
+import { createSeededOffices, isBuiltinTemplateKey } from '@/lib/templates';
 
 const OFFICES_STORAGE_KEY = 'pixelops:offices:v1';
 const RUNS_STORAGE_KEY = 'pixelops:runs:v1';
@@ -22,6 +22,7 @@ const CHAT_STORAGE_KEY = 'pixelops:chats:v1';
 const TASKS_STORAGE_KEY = 'pixelops:tasks:v1';
 const TASKS_SEEDED_KEY = 'pixelops:tasks-seeded:v1';
 const SFX_STORAGE_KEY = 'pixelops:sfx:v1';
+const WELCOME_STORAGE_KEY = 'pixelops:welcomed:v1';
 const MAX_RUNS = 20;
 const MAX_CHAT_MESSAGES = 40;
 
@@ -56,7 +57,16 @@ const officeConfigSchema = z
     id: z.string().trim().min(1),
     name: nonBlank(80),
     description: z.string().max(300),
-    templateKey: z.enum(['dev-squad', 'research-studio', 'custom']).optional(),
+    templateKey: z
+      .enum([
+        'creative-studio',
+        'business-launch',
+        'life-planner',
+        'research-studio',
+        'dev-squad',
+        'custom',
+      ])
+      .optional(),
     defaultProvider: providerIdSchema,
     defaultModel: z.string().trim().min(1),
     agents: z.array(agentConfigSchema).min(1).max(6),
@@ -233,9 +243,7 @@ export class LocalStorageRepository implements OfficeRepository {
 
   resetTemplates(locale: Locale): OfficeConfig[] {
     const seeded = createSeededOffices(locale);
-    const custom = this.listOffices().filter(
-      (o) => o.templateKey !== 'dev-squad' && o.templateKey !== 'research-studio'
-    );
+    const custom = this.listOffices().filter((o) => !isBuiltinTemplateKey(o.templateKey));
     const merged = [...seeded, ...custom];
     this.writeOfficesSafe(merged);
     return merged;
@@ -475,6 +483,22 @@ export function saveSfxEnabled(storage: Storage | null, enabled: boolean): void 
   }
 }
 
+export function loadWelcomeDismissed(storage: Storage | null): boolean {
+  try {
+    return storage?.getItem(WELCOME_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function saveWelcomeDismissed(storage: Storage | null, dismissed: boolean): void {
+  try {
+    storage?.setItem(WELCOME_STORAGE_KEY, dismissed ? 'true' : 'false');
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 const chatMessageSchema = z.object({
   id: z.string().min(1),
   role: z.enum(['user', 'assistant']),
@@ -569,6 +593,246 @@ function buildSeededTasksForOffice(office: OfficeConfig, locale: Locale): Kanban
   const a0 = office.agents[0]?.id;
   const a1 = office.agents[1]?.id ?? a0;
   const a2 = office.agents[2]?.id ?? a0;
+
+  if (office.templateKey === 'creative-studio') {
+    return locale === 'es'
+      ? [
+          {
+            id: `seed-task-${office.id}-1`,
+            officeId: office.id,
+            title: 'Campaña semanal para cafetería de especialidad',
+            prompt:
+              'Campaña semanal de lanzamiento en redes (Reels, TikTok y carrusel de Instagram) para una cafetería de especialidad de barrio.',
+            column: 'backlog',
+            priority: 'high',
+            assigneeAgentId: a0,
+            createdAt: now,
+            updatedAt: now,
+          },
+          {
+            id: `seed-task-${office.id}-2`,
+            officeId: office.id,
+            title: '3 hooks virales para videos cortos de producto',
+            prompt:
+              'Escribí 3 ganchos iniciales de 3 segundos y guiones cortos para mostrar un producto artesanal en Reels y TikTok.',
+            column: 'backlog',
+            priority: 'medium',
+            assigneeAgentId: a1,
+            createdAt: now,
+            updatedAt: now,
+          },
+          {
+            id: `seed-task-${office.id}-3`,
+            officeId: office.id,
+            title: 'Calendario de newsletter mensual',
+            prompt:
+              'Organizá 4 asuntos atractivos y estructura editorial para un boletín semanal de novedades.',
+            column: 'done',
+            priority: 'low',
+            assigneeAgentId: a2,
+            createdAt: now,
+            updatedAt: now,
+          },
+        ]
+      : [
+          {
+            id: `seed-task-${office.id}-1`,
+            officeId: office.id,
+            title: 'Weekly Campaign for Specialty Coffee Shop',
+            prompt:
+              'Launch a 7-day social media campaign (Reels, TikTok, and Instagram carousel) for a neighborhood specialty coffee shop.',
+            column: 'backlog',
+            priority: 'high',
+            assigneeAgentId: a0,
+            createdAt: now,
+            updatedAt: now,
+          },
+          {
+            id: `seed-task-${office.id}-2`,
+            officeId: office.id,
+            title: '3 Short-Form Video Hooks for Product Launch',
+            prompt:
+              'Write 3 punchy 3-second hooks and concise vertical video scripts for Reels and TikTok.',
+            column: 'backlog',
+            priority: 'medium',
+            assigneeAgentId: a1,
+            createdAt: now,
+            updatedAt: now,
+          },
+          {
+            id: `seed-task-${office.id}-3`,
+            officeId: office.id,
+            title: 'Monthly Community Newsletter Outline',
+            prompt:
+              'Draft 4 subject lines and a crisp weekly newsletter format for loyal subscribers.',
+            column: 'done',
+            priority: 'low',
+            assigneeAgentId: a2,
+            createdAt: now,
+            updatedAt: now,
+          },
+        ];
+  }
+
+  if (office.templateKey === 'business-launch') {
+    return locale === 'es'
+      ? [
+          {
+            id: `seed-task-${office.id}-1`,
+            officeId: office.id,
+            title: 'Plan de 30 días para viandas saludables',
+            prompt:
+              'Plan de lanzamiento de 30 días para un servicio semanal de viandas saludables a domicilio: propuesta de valor, precios y primeros 50 clientes.',
+            column: 'backlog',
+            priority: 'high',
+            assigneeAgentId: a0,
+            createdAt: now,
+            updatedAt: now,
+          },
+          {
+            id: `seed-task-${office.id}-2`,
+            officeId: office.id,
+            title: 'Tabla de precios en 3 paquetes simples',
+            prompt:
+              'Definí 3 planes claros (básico, estándar y premium) para un servicio local con descuentos por suscripción semanal.',
+            column: 'backlog',
+            priority: 'medium',
+            assigneeAgentId: a1,
+            createdAt: now,
+            updatedAt: now,
+          },
+          {
+            id: `seed-task-${office.id}-3`,
+            officeId: office.id,
+            title: 'Mensaje de bienvenida por WhatsApp',
+            prompt:
+              'Redactá un mensaje corto y cálido para responder consultas de clientes nuevos con menú y link de pedido.',
+            column: 'done',
+            priority: 'low',
+            assigneeAgentId: a2,
+            createdAt: now,
+            updatedAt: now,
+          },
+        ]
+      : [
+          {
+            id: `seed-task-${office.id}-1`,
+            officeId: office.id,
+            title: '30-Day Launch Plan: Healthy Meal-Prep',
+            prompt:
+              '30-day launch plan for a weekly healthy meal-prep delivery service: value proposition, pricing tiers, and first 50 customers.',
+            column: 'backlog',
+            priority: 'high',
+            assigneeAgentId: a0,
+            createdAt: now,
+            updatedAt: now,
+          },
+          {
+            id: `seed-task-${office.id}-2`,
+            officeId: office.id,
+            title: '3-Tier Neighborhood Pricing Structure',
+            prompt:
+              'Create 3 clear package tiers (starter, weekly, power) with referral perks for local service buyers.',
+            column: 'backlog',
+            priority: 'medium',
+            assigneeAgentId: a1,
+            createdAt: now,
+            updatedAt: now,
+          },
+          {
+            id: `seed-task-${office.id}-3`,
+            officeId: office.id,
+            title: 'First-Customer Welcome Message',
+            prompt:
+              'Write a warm, clear DM/WhatsApp auto-reply answering price and delivery questions.',
+            column: 'done',
+            priority: 'low',
+            assigneeAgentId: a2,
+            createdAt: now,
+            updatedAt: now,
+          },
+        ];
+  }
+
+  if (office.templateKey === 'life-planner') {
+    return locale === 'es'
+      ? [
+          {
+            id: `seed-task-${office.id}-1`,
+            officeId: office.id,
+            title: 'Viaje de 5 días a Bariloche paso a paso',
+            prompt:
+              'Organizar un viaje de 5 días a Bariloche con presupuesto moderado: itinerario día por día, comidas recomendadas, gastos estimados y checklist de valija.',
+            column: 'backlog',
+            priority: 'high',
+            assigneeAgentId: a0,
+            createdAt: now,
+            updatedAt: now,
+          },
+          {
+            id: `seed-task-${office.id}-2`,
+            officeId: office.id,
+            title: 'Menú semanal familiar económico (Lun a Vie)',
+            prompt:
+              'Armá un menú variado de lunes a viernes para 2 personas con lista única de supermercado y compras inteligentes.',
+            column: 'backlog',
+            priority: 'medium',
+            assigneeAgentId: a1,
+            createdAt: now,
+            updatedAt: now,
+          },
+          {
+            id: `seed-task-${office.id}-3`,
+            officeId: office.id,
+            title: 'Rutina semanal de estudio + entrenamiento',
+            prompt:
+              'Distribuí bloques realistas de trabajo, gimnasio y descanso sin saturar las tardes.',
+            column: 'done',
+            priority: 'low',
+            assigneeAgentId: a2,
+            createdAt: now,
+            updatedAt: now,
+          },
+        ]
+      : [
+          {
+            id: `seed-task-${office.id}-1`,
+            officeId: office.id,
+            title: '5-Day Kyoto Trip on a Moderate Budget',
+            prompt:
+              'Plan a 5-day trip to Kyoto on a moderate budget: day-by-day itinerary, food spots, budget breakdown, and packing checklist.',
+            column: 'backlog',
+            priority: 'high',
+            assigneeAgentId: a0,
+            createdAt: now,
+            updatedAt: now,
+          },
+          {
+            id: `seed-task-${office.id}-2`,
+            officeId: office.id,
+            title: '5-Day Budget Grocery & Dinner Plan',
+            prompt:
+              'Plan 5 quick weeknight dinners sharing ingredients plus a single categorized grocery list.',
+            column: 'backlog',
+            priority: 'medium',
+            assigneeAgentId: a1,
+            createdAt: now,
+            updatedAt: now,
+          },
+          {
+            id: `seed-task-${office.id}-3`,
+            officeId: office.id,
+            title: 'Balanced Weekly Focus & Gym Schedule',
+            prompt:
+              'Map realistic morning focus blocks and evening workouts without burnout.',
+            column: 'done',
+            priority: 'low',
+            assigneeAgentId: a2,
+            createdAt: now,
+            updatedAt: now,
+          },
+        ];
+  }
 
   if (office.templateKey === 'research-studio') {
     return locale === 'es'

@@ -17,9 +17,9 @@ const mono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'PixelOps — AI Agent Office Studio',
+  title: 'PixelOps — Oficina Virtual 3D de Agentes IA',
   description:
-    'Interactive illustrated virtual office where customizable multi-provider AI agents collaborate on coding and research workflows.',
+    'Armá tu equipo de agentes IA en 3D para contenido, negocios, viajes, estudio o programación. 100% gratis, sin registro y listo para probar al instante.',
   appleWebApp: {
     capable: true,
     title: 'PixelOps',

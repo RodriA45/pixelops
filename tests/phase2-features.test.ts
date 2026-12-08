@@ -3,8 +3,14 @@ import * as aiModule from 'ai';
 import { POST as chatPost } from '@/app/api/agent/chat/route';
 import { computeOfficeAnalytics, estimateCostUsd } from '@/lib/analytics';
 import { runDemoAgentChat } from '@/lib/chat-runner';
-import { ChatStore, TaskStore } from '@/lib/storage';
-import { createSeededOffices } from '@/lib/templates';
+import { DemoAgentRunner } from '@/lib/runner';
+import {
+  ChatStore,
+  TaskStore,
+  loadWelcomeDismissed,
+  saveWelcomeDismissed,
+} from '@/lib/storage';
+import { createSeededOffices, getExamplePrompt } from '@/lib/templates';
 import type { ChatMessage, WorkflowRun } from '@/lib/types';
 
 vi.mock('ai', async (importOriginal) => {
@@ -248,5 +254,32 @@ describe('runDemoAgentChat & POST /api/agent/chat', () => {
     const json = await errRes.json();
     expect(json.message).toContain('[REDACTED]');
     expect(json.message).not.toContain('secret-chat-key-123');
+  });
+
+  it('delivers rich tailored Demo Mode deliverables for creative-studio, business-launch, and life-planner + welcome flag', async () => {
+    const storage = createMemoryStorage();
+    expect(loadWelcomeDismissed(storage)).toBe(false);
+    saveWelcomeDismissed(storage, true);
+    expect(loadWelcomeDismissed(storage)).toBe(true);
+
+    const offices = createSeededOffices('es');
+    const runner = new DemoAgentRunner({ chunkDelayMs: 0, chunkSize: 500 });
+    for (const key of ['creative-studio', 'business-launch', 'life-planner'] as const) {
+      const office = offices.find((o) => o.templateKey === key)!;
+      const prompt = getExamplePrompt(key, 'es');
+      const res = await runner.run(
+        {
+          office,
+          agent: office.agents[0],
+          prompt,
+          previousSteps: [],
+          locale: 'es',
+          signal: new AbortController().signal,
+        },
+        () => {}
+      );
+      expect(res.text.length).toBeGreaterThan(120);
+      expect(res.text).not.toContain('Modo Demo activo: conectá');
+    }
   });
 });

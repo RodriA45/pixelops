@@ -37,7 +37,12 @@ import type {
 } from '@/lib/types';
 import { t } from '@/lib/i18n';
 import { PROVIDER_CATALOG, resolveAgentModel } from '@/lib/providers';
-import { createNewAgentConfig, createSeededOffices, getExamplePrompt } from '@/lib/templates';
+import {
+  createNewAgentConfig,
+  createSeededOffices,
+  getExamplePrompt,
+  isBuiltinTemplateKey,
+} from '@/lib/templates';
 import {
   ApiKeyStore,
   ChatStore,
@@ -49,11 +54,13 @@ import {
   loadSavedScene,
   loadSavedSfxEnabled,
   loadSavedTheme,
+  loadWelcomeDismissed,
   parseImportedOfficesJson,
   saveLocale,
   saveScene,
   saveSfxEnabled,
   saveTheme,
+  saveWelcomeDismissed,
 } from '@/lib/storage';
 import { EventBus, WorkflowOrchestrator } from '@/lib/orchestrator';
 import { DemoAgentRunner } from '@/lib/runner';
@@ -72,6 +79,7 @@ import { HireAgentModal } from '@/components/HireAgentModal';
 import { HistoryModal } from '@/components/HistoryModal';
 import { KanbanModal } from '@/components/KanbanModal';
 import { AnalyticsModal } from '@/components/AnalyticsModal';
+import { WelcomeModal } from '@/components/WelcomeModal';
 
 interface ToastNotice {
   kind: 'info' | 'error' | 'success';
@@ -95,12 +103,12 @@ export default function HomePage() {
   const [scene, setScene] = useState<SceneId>('tower');
   const [theme, setTheme] = useState<ThemeMode>('dark');
   const [offices, setOffices] = useState<OfficeConfig[]>(() => createSeededOffices('es'));
-  const [activeOfficeId, setActiveOfficeId] = useState<string>('office-dev-squad');
+  const [activeOfficeId, setActiveOfficeId] = useState<string>('office-creative-studio');
   const [mode, setMode] = useState<RunMode>('demo');
   const [missionPrompt, setMissionPrompt] = useState<string>(() =>
-    getExamplePrompt('dev-squad', 'es')
+    getExamplePrompt('creative-studio', 'es')
   );
-  const [selectedAgentId, setSelectedAgentId] = useState<string | null>('dev-architect');
+  const [selectedAgentId, setSelectedAgentId] = useState<string | null>('cre-strategist');
   const [activeTab, setActiveTab] = useState<InspectorTab>('live');
   const [mobileTab, setMobileTab] = useState<MobileTab>('office');
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
@@ -119,6 +127,7 @@ export default function HomePage() {
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
   const [kanbanModalOpen, setKanbanModalOpen] = useState(false);
   const [analyticsModalOpen, setAnalyticsModalOpen] = useState(false);
+  const [welcomeModalOpen, setWelcomeModalOpen] = useState(false);
   const [hireModalDesk, setHireModalDesk] = useState<DeskSlot | null>(null);
   const [hireModalOpen, setHireModalOpen] = useState(false);
   const [toast, setToast] = useState<ToastNotice | null>(null);
@@ -203,6 +212,14 @@ export default function HomePage() {
     }
 
     const urlFocus = params.get('focus');
+    const urlWelcome = params.get('welcome');
+
+    if (
+      urlWelcome === '1' ||
+      (!loadWelcomeDismissed(local) && urlWelcome !== '0' && !urlFocus && !urlTab)
+    ) {
+      setWelcomeModalOpen(true);
+    }
 
     setSfxEnabled(loadSavedSfxEnabled(local));
     chatStoreRef.current = new ChatStore(local);
@@ -221,7 +238,7 @@ export default function HomePage() {
       if (focusId) {
         setChatMessages(chatStoreRef.current.listMessages(firstOffice.id, focusId));
       }
-      if (firstOffice.templateKey === 'dev-squad' || firstOffice.templateKey === 'research-studio') {
+      if (isBuiltinTemplateKey(firstOffice.templateKey)) {
         setMissionPrompt(getExamplePrompt(firstOffice.templateKey, savedLoc));
       }
     }
@@ -311,14 +328,15 @@ export default function HomePage() {
         !historyModalOpen &&
         !hireModalOpen &&
         !kanbanModalOpen &&
-        !analyticsModalOpen
+        !analyticsModalOpen &&
+        !welcomeModalOpen
       ) {
         viewport3DRef.current?.flyToPreset('overview');
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [keysModalOpen, historyModalOpen, hireModalOpen, kanbanModalOpen, analyticsModalOpen]);
+  }, [keysModalOpen, historyModalOpen, hireModalOpen, kanbanModalOpen, analyticsModalOpen, welcomeModalOpen]);
 
   const activeOffice = useMemo(
     () => offices.find((o) => o.id === activeOfficeId) ?? offices[0],
@@ -403,10 +421,7 @@ export default function HomePage() {
     setOffices(updatedOffices);
     repoRef.current?.replaceOffices(updatedOffices);
 
-    if (
-      activeOffice &&
-      (activeOffice.templateKey === 'dev-squad' || activeOffice.templateKey === 'research-studio')
-    ) {
+    if (activeOffice && isBuiltinTemplateKey(activeOffice.templateKey)) {
       const prevEx = getExamplePrompt(activeOffice.templateKey, locale);
       if (missionPrompt.trim() === prevEx.trim()) {
         setMissionPrompt(getExamplePrompt(activeOffice.templateKey, nextLocale));
@@ -420,7 +435,7 @@ export default function HomePage() {
     const target = offices.find((o) => o.id === officeId);
     if (target) {
       setSelectedAgentId(target.agents[0]?.id ?? null);
-      if (target.templateKey === 'dev-squad' || target.templateKey === 'research-studio') {
+      if (isBuiltinTemplateKey(target.templateKey)) {
         setMissionPrompt(getExamplePrompt(target.templateKey, locale));
       } else {
         setMissionPrompt('');
@@ -859,8 +874,7 @@ export default function HomePage() {
   const openTasksCount = tasks.filter((item) => item.column !== 'done').length;
   const totalChatMessages = chatStoreRef.current?.countMessagesForOffice(activeOffice.id) ?? chatMessages.length;
   const canHire = activeOffice.agents.length < 6;
-  const hasExamplePrompt =
-    activeOffice.templateKey === 'dev-squad' || activeOffice.templateKey === 'research-studio';
+  const hasExamplePrompt = isBuiltinTemplateKey(activeOffice.templateKey);
 
   const getStepStatusForAgent = (agentId: string) => {
     if (!run || run.status === 'cancelled') return 'idle' as const;
@@ -904,6 +918,7 @@ export default function HomePage() {
         onOpenKanban={() => setKanbanModalOpen(true)}
         onOpenAnalytics={() => setAnalyticsModalOpen(true)}
         onToggleSfx={handleToggleSfx}
+        onOpenGuide={() => setWelcomeModalOpen(true)}
       />
 
       {/* Floating Toast Notification */}
@@ -1076,10 +1091,7 @@ export default function HomePage() {
                   type="button"
                   disabled={isBusy}
                   onClick={() => {
-                    if (
-                      activeOffice.templateKey === 'dev-squad' ||
-                      activeOffice.templateKey === 'research-studio'
-                    ) {
+                    if (isBuiltinTemplateKey(activeOffice.templateKey)) {
                       setMissionPrompt(getExamplePrompt(activeOffice.templateKey, locale));
                     }
                   }}
@@ -1336,6 +1348,19 @@ export default function HomePage() {
       </nav>
 
       {/* Modals */}
+      <WelcomeModal
+        open={welcomeModalOpen}
+        locale={locale}
+        offices={offices}
+        activeOfficeId={activeOffice.id}
+        onSelectOffice={handleSelectOffice}
+        onOpenApiKeys={() => setKeysModalOpen(true)}
+        onClose={() => {
+          setWelcomeModalOpen(false);
+          saveWelcomeDismissed(getSafeBrowserStorage('local'), true);
+        }}
+      />
+
       <KanbanModal
         open={kanbanModalOpen}
         locale={locale}

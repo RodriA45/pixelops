@@ -34,7 +34,13 @@ export interface AgentConfig {
   order: number;
 }
 
-export type OfficeTemplateKey = 'dev-squad' | 'research-studio' | 'custom';
+export type OfficeTemplateKey =
+  | 'creative-studio'
+  | 'business-launch'
+  | 'life-planner'
+  | 'research-studio'
+  | 'dev-squad'
+  | 'custom';
 
 export interface OfficeConfig {
   id: string;

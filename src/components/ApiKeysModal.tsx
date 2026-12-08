@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { KeyRound, ShieldCheck, Trash2, X } from 'lucide-react';
+import { ExternalLink, KeyRound, ShieldCheck, Trash2, X } from 'lucide-react';
 import type { Locale, ProviderEnvStatus, ProviderKeyMap } from '@/lib/types';
 import { t } from '@/lib/i18n';
 import { PROVIDER_LIST } from '@/lib/providers';
@@ -80,10 +80,17 @@ export function ApiKeysModal({
               const hasEnv = envStatus[provider.id];
               return (
                 <label key={provider.id} className="block space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold" style={{ color: 'var(--text)' }}>
-                      {provider.name}
-                    </span>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold" style={{ color: 'var(--text)' }}>
+                        {provider.name}
+                      </span>
+                      {provider.id === 'google' && (
+                        <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-500">
+                          {t(locale, 'keys.freeBadge')}
+                        </span>
+                      )}
+                    </div>
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
                         hasLocal
@@ -116,6 +123,30 @@ export function ApiKeysModal({
                 </label>
               );
             })}
+          </div>
+
+          <div
+            className="rounded-xl border p-3 space-y-1.5"
+            style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface-2)' }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold" style={{ color: 'var(--text)' }}>
+                {t(locale, 'keys.getFreeGemini')}
+              </span>
+              <a
+                href="https://aistudio.google.com/apikey"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-semibold hover:underline"
+                style={{ color: 'var(--accent)' }}
+              >
+                <span>aistudio.google.com</span>
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
+            <p className="leading-relaxed" style={{ color: 'var(--muted)' }}>
+              {t(locale, 'keys.geminiSteps')}
+            </p>
           </div>
 
           <div

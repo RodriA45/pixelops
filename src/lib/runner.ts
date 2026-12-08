@@ -5,7 +5,7 @@ import type {
   StepExecution,
   TokenUsage,
 } from '@/lib/types';
-import { getExamplePrompt } from '@/lib/templates';
+import { getExamplePrompt, isBuiltinTemplateKey } from '@/lib/templates';
 
 export interface AgentRunInput {
   office: OfficeConfig;
@@ -28,6 +28,118 @@ export interface AgentRunner {
 
 const DEMO_SCRIPTS: Record<Locale, Record<string, string>> = {
   es: {
+    'cre-strategist': `## 1. Estrategia Semanal — Cafetería de Especialidad
+- **Público objetivo:** Vecinos de 22–40 años, freelancers con laptop y amantes del café artesanal que buscan un spot luminoso.
+- **3 Pilares de Contenido:**
+  1. **Detrás de cada taza:** Extracción de espresso en cámara lenta, tostadores locales y latte art.
+  2. **Ritual de mañana / Home Office:** Promos de desayuno + WiFi rápido sin ruido excesivo.
+  3. **Comunidad & Ediciones Limitadas:** Cata abierta de viernes y origen invitado de la semana.
+
+## 2. Calendario de 7 Días
+| Día | Formato | Gancho principal |
+| :--- | :--- | :--- |
+| Lun | Reel (15s) | *"3 señales de que estás tomando café quemado sin saberlo"* |
+| Mié | Carrusel IG | *"Guía rápida: qué método elegir según tu gusto (Flat White vs V60)"* |
+| Vie | TikTok / Story | *"Vení hoy de 16 a 18 hs: mini cata gratis de grano colombiano"* |
+| Dom | Reel Lifestyle | *"Tu mesa de domingo ya tiene reserva: medialunas tibias + espresso doble"* |`,
+
+    'cre-writer': `## 1. Guion Reel / TikTok #1 (18 segundos)
+- **Hook (0–3s):** _(Plano detalle cayendo el espresso sobre hielo)_ **"¿Pedís café con leche y te sabe amargo? El secreto está en estos 5 segundos."**
+- **Desarrollo (3–14s):** "Cuando el grano se tuesta de más, tapan defectos con amargor. Acá tostamos claro cada martes para que sientas notas reales a chocolate y avellana sin necesidad de azúcar."
+- **Cierre / CTA (14–18s):** **"Pasá hoy por la esquina y mencioná este Reel para llevarte tu upgrade a doble shot sin cargo."**
+
+## 2. Carrusel Instagram (5 placas listas para diseñar)
+1. **Portada:** *El mapa definitivo para pedir café sin dudar*
+2. **Slide 2:** **Flat White** → doble shot corto + microespuma sedosa (intenso y balanceado).
+3. **Slide 3:** **Filtrado V60** → limpio, aromático, ideal si te gustan notas frutales.
+4. **Slide 4:** **Iced Latte de Vainilla Casera** → sin jarabes artificiales.
+5. **Slide 5 (CTA):** Guardá este post y probá el tuyo hoy en el local.`,
+
+    'cre-editor': `## Pulido Final, Horarios y Checklist de Publicación
+- **Ajuste de tono:** Cercano, sensorial y directo (sin frases genéricas de agencia). Se unificaron CTAs cortos de una sola acción por pieza.
+- **Hashtags sugeridos:** \`#CafeDeEspecialidad #CafeteriaDeBarrio #LatteArt #CoffeeLovers #MañanasDeCafe\`
+- **Mejores horarios para publicar:** 08:15–09:30 (camino al trabajo) y 16:00–17:30 (antojo de merienda).
+- **Métricas simples a mirar el domingo:**
+  1. **Guardados en el carrusel** (mide interés real de visita).
+  2. **Canjes de la promo del Reel** en caja.`,
+
+    'biz-analyst': `## 1. Diagnóstico Inicial — Viandas Saludables a Domicilio
+- **Cliente ideal:** Profesionales ocupados (26–45 años) que entrenan o trabajan todo el día y quieren comer casero sin cocinar ni pedir comida chatarra.
+- **Problema real:** Falta de tiempo para hacer compras y cocinar sano entre semana, sumado al costo alto del delivery diario.
+- **Propuesta de valor en 1 frase:** *"Tus 5 almuerzos caseros, frescos y balanceados de la semana, listos en 3 minutos y más baratos que el delivery diario."*
+- **Diferenciación:** Menú rotativo semanal con ingredientes reales de estación y envases compostables sin suscripciones atadas.`,
+
+    'biz-strategist': `## 2. Packs, Precios y Canales sin Costo Inicial
+- **Estructura de 3 Packs:**
+  - **Pack Semana (5 viandas):** Precio base con envío incluido los domingos/lunes.
+  - **Pack Dúo / Entrenamiento (10 viandas):** 12% de descuento por volumen (mejor margen operativo).
+  - **Prueba Inicial (3 viandas):** Ticket bajo para vencer la desconfianza de la primera compra.
+- **Primeros 50 clientes con $0 en pauta:**
+  1. **Alianzas locales:** Dejar menú impreso con código de 10% OFF en 5 gimnasios, estudios de pilates y coworkings del barrio.
+  2. **WhatsApp Business + Catálogo semanal:** Fotos reales del emplatado cada jueves para cerrar pedidos antes del viernes.`,
+
+    'biz-planner': `## 3. Plan Operativo de 4 Semanas
+- **Semana 1 — Validación rápida:** Cocinar 10 packs de prueba para conocidos/vecinos y ajustar porciones, tiempos de frío y feedback de sabor.
+- **Semana 2 — Identidad y Pedidos:** Armar link de pedidos simple por WhatsApp, etiquetas impresas con fecha y tabla de costos por receta.
+- **Semana 3 — Alianzas de Barrio:** Visitar 5 gimnasios/oficinas con degustación en horario pico y activar código de recomendación *"Traé un amigo"*.
+- **Semana 4 — Recurrencia:** Medir tasa de recompra semanal (meta > 45%) y fijar ruta fija de reparto en 2 franjas horarias.`,
+
+    'life-organizer': `## Itinerario Optimizado — 5 Días en Bariloche
+- **Día 1 — Llegada y Circuito Chico clásico:** Centro Cívico al mediodía → recorrido en colectivo o bici por Playa Bonita, Campanario (subida en aerosilla) y atardecer en Punto Panorámico.
+- **Día 2 — Cerro Catedral o Trekking Refugio Frey:** Mañana de montaña temprana (llevar vianda), regreso tranquilo y chocolates artesanales en Mitre.
+- **Día 3 — Navegación Isla Victoria & Bosque de Arrayanes:** Día completo lacustre saliendo desde Puerto Pañuelo.
+- **Día 4 — Lago Gutiérrez + Colonia Suiza:** Caminata suave a Cascada de los Duendes por la mañana y almuerzo de feria en Colonia Suiza.
+- **Día 5 — Mirador Cerro Otto y compras finales:** Subida en teleférico por la mañana, café en confitería giratoria y traslado al aeropuerto.`,
+
+    'life-researcher': `## Tips Locales, Comida Accesible y Ahorro de Tiempo
+- **Imperdibles sin gastar de más:**
+  - Subir al **Cerro Campanario** en aerosilla o caminando 35 min: tiene una de las mejores vistas de la Patagonia a menor costo que otros cerros.
+  - Cargar tarjeta **SUBE** antes de llegar: la línea 20 y línea 10 conectan Centro, Playa Bonita, Puerto Pañuelo y Colonia Suiza por centavos.
+- **Dónde comer rico y moderado:**
+  - *Bodegones fuera de la calle Mitre* (3–4 cuadras hacia arriba) para milanesas y trucha sin recargo turístico.
+  - Llevar termo y sándwiches los días de excursión larga para almorzar mirando el lago.`,
+
+    'life-budget': `## Presupuesto Estimado (por persona) & Checklist de Valija
+| Rubro | Estimado moderado | Tip de ahorro |
+| :--- | :--- | :--- |
+| Alojamiento (4 noches) | USD 180 – 260 | Elegir cabaña o apart compartido con cocina |
+| Comidas y cafés (5 días) | USD 110 – 150 | Desayuno y 2 viandas preparadas en el apart |
+| Excursiones + transporte | USD 95 – 130 | Combinar bus público SUBE + 1 navegación clave |
+| **Total estimado** | **USD 385 – 540** | Reservar traslados con 2 semanas de anticipación |
+
+### Checklist Listo para Tildar
+- [ ] Campera rompe-vientos + buzo térmico (en montaña refresca incluso en verano)
+- [ ] Zapatillas de trekking cómodas ya ablandadas + botella reutilizable
+- [ ] Tarjeta SUBE con saldo, protector solar y lentes de sol`,
+
+    'res-researcher': `## 1. Mapa Conceptual — Cómo Estudiar para Aprobar Sin Estrés
+- **Idea central:** Estudiar releyendo genera *ilusión de fluidez*; recordar activamente (*Active Recall*) y espaciar los repasos multiplica la retención en la mitad de tiempo.
+- **Pilares clave:**
+  1. **Mapeo inicial (20% del tiempo):** Entender el índice y jerarquía de temas antes de memorizar detalles.
+  2. **Recuperación activa (50%):** Cerrar el apunte y explicarlo o responder preguntas sin mirar.
+  3. **Simulacro con reloj (30%):** Practicar en condiciones reales de examen.`,
+
+    'res-synthesizer': `## Guía Amigable — Plan Práctico de 7 Días
+- **Días 1 y 2:** Dividir todo el programa en 3 bloques (fácil, medio, difícil) y armar resúmenes de 1 sola carilla por unidad.
+- **Días 3 y 4:** Empezar siempre por lo difícil; explicar cada concepto en voz alta como si se lo contaras a un amigo (*técnica Feynman*).
+- **Días 5 y 6:** Resolver exámenes viejos o ejercicios sin apuntes, corrigiendo en rojo los huecos reales.
+- **Día 7 (víspera):** Solo repaso liviano de tarjetas y 8 horas de sueño (dormir consolida la memoria).
+
+### 3 Errores Comunes que Evitar
+1. Subrayar el 80% de la hoja con resaltadores.
+2. Dejar la práctica de ejercicios para el último día.
+3. Estudiar bloques de 4 horas seguidas sin pausas de 10 minutos.`,
+
+    'res-tutor': `## 1. Tarjetas de Repaso Rápido (Flashcards)
+1. **P:** ¿Por qué conviene cerrar el apunte al estudiar?
+   **R:** Porque forzar al cerebro a buscar el dato fortalece la memoria mucho más que releer.
+2. **P:** ¿Cómo sabés si entendiste un tema de verdad?
+   **R:** Cuando podés explicarlo simple y con un ejemplo propio sin mirar notas.
+3. **P:** ¿Qué hacés primero en un bloque de estudio de 50 minutos?
+   **R:** Empezar por el tema más difícil cuando la atención está fresca.
+
+## 2. Mini Rutina Diaria (Bloques Pomodoro)
+- **25 min** foco total sin celular → **5 min** pausa → **25 min** práctica de preguntas → **10 min** anotar errores.`,
     'dev-architect': `## 1. Alcance y Decisiones Clave
 - **Algoritmo:** *Token Bucket* en memoria con recarga continua (\`tokens += elapsed * refillRate\`), ideal para absorber ráfagas cortas sin bloquear tráfico legítimo.
 - **Extensibilidad:** Abstraer el almacén tras una interfaz \`RateLimitStore\` para comenzar en memoria (V1) y migrar a Redis/Upstash sin cambiar el middleware.
@@ -162,65 +274,120 @@ describe('TokenBucketLimiter', () => {
   });
 });
 \`\`\``,
-
-    'res-researcher': `## 1. Mapa Conceptual — Índices en PostgreSQL
-- **B-Tree (por defecto):** Árbol balanceado de páginas ordenadas. Soporta igualdad (\`=\`), rangos (\`<\`, \`>\`, \`BETWEEN\`), ordenamiento (\`ORDER BY\`) y búsquedas por prefijo (\`LIKE 'abc%'\`).
-- **Hash:** Tabla hash de 32 bits que mapea el valor directo a un bucket. **Solo** soporta igualdad exacta (\`=\`).
-
-## 2. Conceptos Prerequisito
-- **Heap vs. Index:** La tabla guarda tuplas sin orden garantizado (*heap*); el índice guarda punteros (*CTID*) hacia esas páginas.
-- **Selectividad:** Un índice solo conviene si filtra una fracción chica de filas; si no, el planificador elige *Sequential Scan*.
-
-## 3. Comparativa Clave
-| Dimensión | B-Tree | Hash |
-| :--- | :--- | :--- |
-| Operadores | \`=, <, <=, >, >=, BETWEEN, IS NULL\` | Solo \`=\` |
-| \`ORDER BY\` sin sort extra | Sí | No |
-| Columnas compuestas | Sí | No |
-| Tamaño con strings largos | Más grande (guarda el valor) | Más compacto (guarda hash de 4 bytes) |`,
-
-    'res-synthesizer': `## Guía Rápida para Dominar B-Tree vs Hash
-
-### La intuición en una frase
-- Pensá en **B-Tree** como el índice alfabético de una enciclopedia: encontrás un tema exacto *y* todos los vecinos en orden.
-- Pensá en **Hash** como un casillero con número secreto: vas directo a una coincidencia exacta, pero no podés pedir "todos los casilleros entre A y F".
-
-### Ejemplos prácticos en SQL
-\`\`\`sql
--- Caso 1: B-Tree (95% de los casos: fechas, IDs, rangos y orden)
-CREATE INDEX idx_orders_created_at ON orders (created_at DESC);
-
--- Caso 2: Hash (solo igualdad exacta sobre valores largos como URLs o hashes)
-CREATE INDEX idx_links_url_hash ON short_links USING HASH (original_url);
-\`\`\`
-
-### Los 3 errores más comunes
-1. **Usar Hash "porque suena más rápido":** En PostgreSQL moderno, B-Tree casi iguala la velocidad en igualdad y además habilita *Index-Only Scans* y ordenamiento.
-2. **Crear índices sin verificar con \`EXPLAIN (ANALYZE, BUFFERS)\`:** Un índice que nunca se usa igual frena cada \`INSERT\` y \`UPDATE\`.
-3. **Olvidar el orden en índices compuestos B-Tree:** Un índice en \`(user_id, created_at)\` acelera filtros por \`user_id\`, pero no uno que solo filtre por \`created_at\`.`,
-
-    'res-tutor': `## 1. Flashcards de Repaso Activo
-1. **P:** ¿Qué operadores soporta un índice Hash en PostgreSQL?
-   **R:** Únicamente igualdad exacta (\`=\`).
-2. **P:** ¿Por qué un índice B-Tree puede evitar un paso de \`Sort\`?
-   **R:** Porque sus entradas ya están almacenadas en orden ascendente/descendente.
-3. **P:** ¿Cuándo puede un índice Hash ocupar menos disco que un B-Tree?
-   **R:** Cuando indexás textos muy largos (ej. URLs), ya que solo guarda el hash de 4 bytes.
-4. **P:** ¿Puede un índice Hash ser \`UNIQUE\` o compuesto?
-   **R:** No en PostgreSQL; para eso se usa B-Tree.
-5. **P:** ¿Qué comando usás para comprobar si tu índice realmente se está usando?
-   **R:** \`EXPLAIN (ANALYZE, BUFFERS) SELECT ...\`.
-
-## 2. Ejercicios Prácticos
-- **Nivel 1:** Tenés \`SELECT * FROM users WHERE email = $1\`. ¿Elegirías B-Tree o Hash? *(Pista: probablemente necesitás unicidad).*
-- **Nivel 2:** Una tabla de eventos crece 1M de filas/día y consultás \`WHERE tenant_id = $1 AND created_at >= now() - interval '7 days'\`. Diseñá el índice compuesto correcto.
-
-## 3. Plan de Repaso (15 min)
-- **Min 0-5:** Respondé las 5 flashcards sin mirar las respuestas.
-- **Min 5-12:** Probá ambos índices en una tabla local de 100k filas con \`EXPLAIN ANALYZE\`.
-- **Min 12-15:** Anotá una regla personal de cuándo elegir B-Tree por defecto.`,
   },
   en: {
+    'cre-strategist': `## 1. Weekly Social Strategy — Specialty Coffee Shop
+- **Target audience:** Neighborhood remote workers (22–40), morning commuters, and local coffee enthusiasts looking for a warm third place.
+- **3 Content Pillars:**
+  1. **Craft in Motion:** Slow-mo espresso shots, latte art pours, and beans of the week.
+  2. **Morning Ritual & Remote Work:** Quiet breakfast combos and fast WiFi highlights.
+  3. **Neighborhood Community:** Weekly Friday cupping sessions and customer favorites.
+
+## 2. 7-Day Launch Calendar
+| Day | Format | Core Hook |
+| :--- | :--- | :--- |
+| Mon | Reel (15s) | *"3 signs your morning coffee beans are over-roasted"* |
+| Wed | IG Carousel | *"How to pick your coffee order in 10 seconds (Flat White vs V60)"* |
+| Fri | TikTok / Story | *"Today 4–6 PM: free mini tasting flight of our single-origin roast"* |
+| Sun | Cozy Reel | *"Your Sunday corner is waiting: warm croissants + double espresso"* |`,
+
+    'cre-writer': `## 1. Short-Form Video Script #1 (18 seconds)
+- **Hook (0–3s):** _(Close-up slow-mo espresso poured over ice)_ **"Ordering a latte and getting bitter burnt taste? Here is why in 5 seconds."**
+- **Body (3–14s):** "Dark over-roasting hides bean flaws behind bitterness. We roast light every Tuesday so you taste real caramel and hazelnut notes with zero sugar needed."
+- **CTA (14–18s):** **"Stop by the corner shop today and mention this Reel for a free double-shot upgrade."**
+
+## 2. Instagram Carousel Copy (5 Slides)
+1. **Cover:** *The 10-second guide to ordering specialty coffee*
+2. **Slide 2:** **Flat White** → rich double espresso + silky microfoam.
+3. **Slide 3:** **Pour-Over V60** → clean, bright, aromatic fruit notes.
+4. **Slide 4:** **House Vanilla Iced Latte** → made with real vanilla bean, zero artificial syrup.
+5. **Slide 5 (CTA):** Save this post for your next morning walk.`,
+
+    'cre-editor': `## Final Polish, Posting Windows & Success Metrics
+- **Tone refinement:** Warm, sensory, and conversational — stripped generic agency clichés and kept a single clear CTA per post.
+- **Suggested hashtags:** \`#SpecialtyCoffee #CoffeeShopVibes #LatteArt #MorningRitual #LocalCafe\`
+- **Best posting times:** 8:15–9:30 AM (morning commute) and 3:30–5:00 PM (afternoon pick-me-up).
+- **Simple weekly KPIs:**
+  1. **Carousel saves** (signals real visit intent).
+  2. **In-store Reel promo redemptions** at the register.`,
+
+    'biz-analyst': `## 1. Business Snapshot — Healthy Meal-Prep Delivery
+- **Ideal customer:** Busy professionals (26–45) who work out or commute all day and want fresh home-style meals without daily cooking or pricey takeout.
+- **Core pain point:** Zero weekday time for grocery shopping + prep, paired with delivery fatigue.
+- **One-line value proposition:** *"5 chef-cooked, balanced lunches delivered once a week — ready in 3 minutes for less than daily takeout."*
+- **Key edge:** Rotating seasonal menu, transparent macros, zero lock-in subscriptions.`,
+
+    'biz-strategist': `## 2. Pricing Tiers & Zero-Ad Acquisition
+- **3 Clear Tiers:**
+  - **Starter Trial (3 meals):** Low-friction first taste to eliminate buyer hesitation.
+  - **Weekday Pack (5 meals):** Core Monday–Friday anchor tier with Sunday/Monday drop-off.
+  - **Power Pack (10 meals):** 12% volume discount for couples or athletes (highest margin).
+- **First 50 Customers with $0 Ad Spend:**
+  1. **Local gym & coworking partnerships:** Leave printed menu cards with a 10% neighborhood code at 5 nearby gyms, pilates studios, and coworking spaces.
+  2. **Weekly WhatsApp / Instagram broadcast:** Real plated photos every Thursday to lock orders before Friday evening.`,
+
+    'biz-planner': `## 3. Practical 4-Week Launch Roadmap
+- **Week 1 — Kitchen Pilot:** Cook 10 trial packs for friends/neighbors; dial in portion weights, container sealing, and taste feedback.
+- **Week 2 — Ordering Flow:** Launch a frictionless order form + food-cost spreadsheet and ingredient batch sheet.
+- **Week 3 — Local Outreach:** Drop tasting boxes at 5 local studios/gyms and activate a *"Refer a friend, get 1 free meal"* card.
+- **Week 4 — Retention:** Track weekly repeat rate (target > 45%) and lock two fixed delivery windows.`,
+
+    'life-organizer': `## Optimized 5-Day Kyoto Itinerary
+- **Day 1 — Old Town & Gion Dusk:** Check in → Nishiki Market lunch → stroll Yasaka Shrine, Ninenzaka, and Gion lantern lanes before dinner.
+- **Day 2 — Early Fushimi Inari + Uji Tea:** 7:00 AM hike up Mount Inari (beat crowds) → afternoon matcha tasting in quiet Uji.
+- **Day 3 — Arashiyama Bamboo & River:** Early bamboo grove walk → Tenryu-ji gardens → boat or riverside cafe afternoon.
+- **Day 4 — Philosopher's Path & Silver Pavilion:** Relaxed canal walk from Ginkaku-ji toward Nanzen-ji aqueduct.
+- **Day 5 — Nishiki Souvenirs & Kyoto Station:** Morning castle visit (Nijo) + ceramic gifts before train departure.`,
+
+    'life-researcher': `## Local Gems, Budget Eats & Time-Savers
+- **High-impact shortcuts:**
+  - Start Fushimi Inari and Arashiyama before **7:30 AM** for peaceful photos without tour buses.
+  - Load an **ICOCA / Suica** transit card on your phone so buses and subways take 1 tap.
+- **Great value food spots:**
+  - Step two blocks off main tourist streets for **teishoku set lunches** ($8–12 USD full meal with soup, rice, and main).
+  - Grab convenience-store onigiri + green tea for quick train-platform breakfasts.`,
+
+    'life-budget': `## Estimated Moderate Budget & Packing Checklist
+| Category | Estimate (per person) | Smart Savings Tip |
+| :--- | :--- | :--- |
+| Stay (4 nights) | $240 – $340 | Book a clean business hotel near Kyoto Station or Karasuma |
+| Food & coffee (5 days) | $140 – $190 | Teishoku lunch specials + convenience-store breakfasts |
+| Transit & temples | $65 – $95 | Use local IC card + walk clustered east-side neighborhoods |
+| **Estimated Total** | **$445 – $625** | Prioritize 2–3 paid gardens and free shrine trails |
+
+### Ready-to-Check Packing List
+- [ ] Broken-in walking sneakers (15k+ steps/day) + light rain shell
+- [ ] Compact power bank + eSIM / transit card ready on phone
+- [ ] Small coin pouch + foldable tote for market snacks`,
+
+    'res-researcher': `## 1. Concept Map — High-Retention Study Method
+- **Core insight:** Passive rereading builds an *illusion of fluency*; forcing your brain to retrieve answers (**Active Recall**) + spacing sessions locks concepts in half the hours.
+- **3 Pillars:**
+  1. **Big-Picture Map (20%):** Understand chapter structure before memorizing details.
+  2. **Active Recall (50%):** Close your notes and explain or quiz yourself aloud.
+  3. **Timed Practice (30%):** Train under real exam constraints.`,
+
+    'res-synthesizer': `## Friendly 7-Day Exam Prep Guide
+- **Days 1–2:** Split the syllabus into Easy / Medium / Hard topics and draft 1-page cheat sheets in your own words.
+- **Days 3–4:** Always tackle the hardest topic first; explain every idea out loud as if teaching a friend (*Feynman technique*).
+- **Days 5–6:** Work through past exam questions with notes closed, marking real gaps in red ink.
+- **Day 7 (Day Before):** Light flashcard skim only + 8 hours of sleep to consolidate memory.
+
+### Top 3 Mistakes to Avoid
+1. Highlighting 80% of the textbook page.
+2. Saving practice problems for the final night.
+3. Marathon 4-hour sessions without 10-minute movement breaks.`,
+
+    'res-tutor': `## 1. Quick Active-Recall Flashcards
+1. **Q:** Why does closing your notes beat rereading?
+   **A:** Retrieving from memory strengthens neural pathways far more than passive recognition.
+2. **Q:** How do you test if you truly understand a concept?
+   **A:** Explain it in plain words with your own real-world example.
+3. **Q:** What goes first in a 50-minute study block?
+   **A:** The hardest topic while your focus is freshest.
+
+## 2. Daily Micro-Routine
+- **25 min** phone-free focus → **5 min** stretch break → **25 min** closed-book practice questions.`,
     'dev-architect': `## 1. Scope & Key Decisions
 - **Algorithm:** In-memory *Token Bucket* with continuous refill (\`tokens += elapsed * refillRate\`), absorbing short bursts while capping sustained rate.
 - **Extensibility:** Keep storage behind a clean \`RateLimitStore\` contract so V1 runs in memory and V2 swaps in Upstash Redis without touching route handlers.
@@ -355,74 +522,17 @@ describe('TokenBucketLimiter', () => {
   });
 });
 \`\`\``,
-
-    'res-researcher': `## 1. Concept Map — PostgreSQL Indexes
-- **B-Tree (default):** Balanced ordered tree supporting equality (\`=\`), ranges (\`<\`, \`>\`, \`BETWEEN\`), sorting (\`ORDER BY\`), and prefix scans (\`LIKE 'abc%'\`).
-- **Hash:** 32-bit hash bucket map supporting **only** exact equality (\`=\`).
-
-## 2. Prerequisites
-- **Heap vs. Index:** Table rows live unordered in heap pages; indexes store tuple pointers (*CTID*) to locate matching pages quickly.
-- **Selectivity:** Indexes shine when filtering a small fraction of rows; otherwise Postgres picks a *Sequential Scan*.
-
-## 3. Core Trade-off Table
-| Dimension | B-Tree | Hash |
-| :--- | :--- | :--- |
-| Operators | \`=, <, <=, >, >=, BETWEEN, IS NULL\` | \`=\` only |
-| Avoids \`Sort\` for \`ORDER BY\` | Yes | No |
-| Multi-column & \`UNIQUE\` | Yes | No |
-| Size on long text columns | Larger (stores value) | Smaller (stores 4-byte hash) |`,
-
-    'res-synthesizer': `## Study Guide: B-Tree vs Hash in PostgreSQL
-
-### One-Line Mental Model
-- **B-Tree** is like a sorted encyclopedia index: jump straight to an entry *and* scan neighbors in order.
-- **Hash** is like a locker number lookup: instant exact match, zero ordering.
-
-### Practical SQL Examples
-\`\`\`sql
--- Case 1: B-Tree (95% default choice: dates, IDs, ranges, sorting)
-CREATE INDEX idx_orders_created_at ON orders (created_at DESC);
-
--- Case 2: Hash (exact equality on very wide text columns like URLs)
-CREATE INDEX idx_links_url_hash ON short_links USING HASH (original_url);
-\`\`\`
-
-### Top 3 Learner Misconceptions
-1. **Picking Hash because "O(1) sounds faster":** Modern Postgres B-Tree matches Hash closely for equality and unlocks *Index-Only Scans*.
-2. **Skipping \`EXPLAIN (ANALYZE, BUFFERS)\`:** Unused indexes still slow down every \`INSERT\` and \`UPDATE\`.
-3. **Wrong leading column in composite B-Tree:** An index on \`(user_id, created_at)\` helps queries filtering \`user_id\`, not \`created_at\` alone.`,
-
-    'res-tutor': `## 1. Active-Recall Flashcards
-1. **Q:** Which operator does a PostgreSQL Hash index support?
-   **A:** Exact equality (\`=\`) only.
-2. **Q:** Why can a B-Tree index eliminate a \`Sort\` node?
-   **A:** Index entries are already maintained in sorted order.
-3. **Q:** When can a Hash index be significantly smaller than B-Tree?
-   **A:** When indexing long strings (like URLs), because it stores only a 4-byte hash.
-4. **Q:** Can a Hash index enforce \`UNIQUE\` or span multiple columns?
-   **A:** No — use B-Tree for both.
-5. **Q:** How do you verify an index is actually used?
-   **A:** Run \`EXPLAIN (ANALYZE, BUFFERS) SELECT ...\`.
-
-## 2. Progressive Practice
-- **Level 1:** Query \`SELECT * FROM users WHERE email = $1\`. B-Tree or Hash? *(Hint: uniqueness!)*
-- **Level 2:** 1M events/day queried by \`WHERE tenant_id = $1 AND created_at >= now() - interval '7 days'\`. Design the composite index.
-
-## 3. 15-Minute Review Plan
-- **Min 0-5:** Answer all 5 flashcards from memory.
-- **Min 5-12:** Benchmark both indexes locally on 100k rows with \`EXPLAIN ANALYZE\`.
-- **Min 12-15:** Write down your personal default rule of thumb.`,
   },
 };
 
 function buildContextualDemoResponse(input: AgentRunInput): string {
   const { agent, prompt, previousSteps, feedback, locale, office } = input;
-  const isDefaultTemplatePrompt =
-    (office.templateKey === 'dev-squad' || office.templateKey === 'research-studio') &&
+  const scripted = DEMO_SCRIPTS[locale][agent.id];
+  const isBuiltinPrompt =
+    isBuiltinTemplateKey(office.templateKey) &&
     prompt.trim().toLowerCase() === getExamplePrompt(office.templateKey, locale).trim().toLowerCase();
 
-  const scripted = DEMO_SCRIPTS[locale][agent.id];
-  if (scripted && (isDefaultTemplatePrompt || previousSteps.length >= 0) && !feedback && isDefaultTemplatePrompt) {
+  if (scripted && isBuiltinPrompt && !feedback) {
     return scripted;
   }
 
@@ -433,7 +543,7 @@ function buildContextualDemoResponse(input: AgentRunInput): string {
         ? 'la misión inicial'
         : 'the initial mission';
 
-  if (scripted && isDefaultTemplatePrompt && feedback) {
+  if (scripted && isBuiltinPrompt && feedback) {
     const note =
       locale === 'es'
         ? `> **Revisión aplicada según tu feedback:** _"${feedback}"_\n\n`

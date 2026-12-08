@@ -50,16 +50,23 @@ describe('providers & templates', () => {
     }
   });
 
-  it('seeds dev-squad and research-studio in both es and en with valid unique deskSlots', () => {
+  it('seeds all 5 general-audience offices in both es and en with valid unique deskSlots', () => {
     for (const locale of ['es', 'en'] as const) {
       const offices = createSeededOffices(locale);
-      expect(offices.map((o) => o.templateKey)).toEqual(['dev-squad', 'research-studio']);
+      expect(offices.map((o) => o.templateKey)).toEqual([
+        'creative-studio',
+        'business-launch',
+        'life-planner',
+        'research-studio',
+        'dev-squad',
+      ]);
       for (const office of offices) {
         expect(office.agents).toHaveLength(3);
         expect(new Set(office.agents.map((a) => a.deskSlot)).size).toBe(3);
+        if (office.templateKey && office.templateKey !== 'custom') {
+          expect(getExamplePrompt(office.templateKey, locale).length).toBeGreaterThan(10);
+        }
       }
-      expect(getExamplePrompt('dev-squad', locale).length).toBeGreaterThan(10);
-      expect(getExamplePrompt('research-studio', locale).length).toBeGreaterThan(10);
     }
   });
 
@@ -87,7 +94,7 @@ describe('LocalStorageRepository & JSON import/export', () => {
     store.setItem('pixelops:offices:v1', '{broken json');
     const repo = new LocalStorageRepository(store, 'es');
     const offices = repo.listOffices();
-    expect(offices).toHaveLength(2);
+    expect(offices).toHaveLength(5);
   });
 
   it('enforces FIFO limit of 20 workflow runs', () => {

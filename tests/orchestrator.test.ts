@@ -9,7 +9,7 @@ describe('WorkflowOrchestrator', () => {
     const bus = new EventBus();
     const events: OfficeEvent[] = [];
     bus.subscribe((e) => events.push(e));
-    const [dev] = createSeededOffices('es'); // agent 0 has requireApproval: true
+    const dev = createSeededOffices('es').find((o) => o.templateKey === 'dev-squad')!; // agent 0 has requireApproval: true
     const orch = new WorkflowOrchestrator(bus, { handoffDelayMs: 0, walkDelayMs: 0 });
     const runner = new DemoAgentRunner({ chunkDelayMs: 0 });
 
@@ -35,7 +35,7 @@ describe('WorkflowOrchestrator', () => {
   it('rejects double-start while active and aborts cleanly on cancel without leaking late chunks', async () => {
     const bus = new EventBus();
     const orch = new WorkflowOrchestrator(bus, { handoffDelayMs: 0, walkDelayMs: 0 });
-    const [dev] = createSeededOffices('en');
+    const dev = createSeededOffices('en').find((o) => o.templateKey === 'dev-squad')!;
 
     const lateChunkRef: { fn?: (delta: string) => void } = {};
     const slowRunner: AgentRunner = {
@@ -73,7 +73,7 @@ describe('WorkflowOrchestrator', () => {
   it('clearRun() cancels paused waiting_approval runs and detached historical error runs do not retry', async () => {
     const bus = new EventBus();
     const orch = new WorkflowOrchestrator(bus, { handoffDelayMs: 0, walkDelayMs: 0 });
-    const [dev] = createSeededOffices('es');
+    const dev = createSeededOffices('es').find((o) => o.templateKey === 'dev-squad')!;
     const runner = new DemoAgentRunner({ chunkDelayMs: 0 });
 
     await orch.start(dev, 'Crear cache', runner, 'demo', 'es');
@@ -101,7 +101,7 @@ describe('WorkflowOrchestrator', () => {
   it('handles runner errors and allows single-step retry without losing prior approved steps', async () => {
     const bus = new EventBus();
     const orch = new WorkflowOrchestrator(bus, { handoffDelayMs: 0, walkDelayMs: 0 });
-    const [dev] = createSeededOffices('en');
+    const dev = createSeededOffices('en').find((o) => o.templateKey === 'dev-squad')!;
     // Disable approval pause so step 0 auto-advances to step 1
     const noApprovalOffice = {
       ...dev,
@@ -135,7 +135,7 @@ describe('WorkflowOrchestrator', () => {
 
   it('DemoAgentRunner generates contextual fallback for custom prompts and newly hired agents', async () => {
     const runner = new DemoAgentRunner({ chunkDelayMs: 0 });
-    const [dev] = createSeededOffices('es');
+    const dev = createSeededOffices('es').find((o) => o.templateKey === 'dev-squad')!;
     const hired = {
       ...dev.agents[0],
       id: 'custom-sec',

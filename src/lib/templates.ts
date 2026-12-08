@@ -1,25 +1,264 @@
-import type { AvatarId, DeskSlot, Locale, OfficeConfig, AgentConfig } from '@/lib/types';
+import type {
+  AgentConfig,
+  AvatarId,
+  DeskSlot,
+  Locale,
+  OfficeConfig,
+  OfficeTemplateKey,
+} from '@/lib/types';
 import { PROVIDER_CATALOG } from '@/lib/providers';
 
 export const AVATAR_IDS: AvatarId[] = ['cobalt', 'amber', 'emerald', 'rose', 'violet', 'slate'];
 
+export type BuiltinTemplateKey = Exclude<OfficeTemplateKey, 'custom'>;
+
+export function isBuiltinTemplateKey(
+  key?: OfficeTemplateKey
+): key is BuiltinTemplateKey {
+  return (
+    key === 'creative-studio' ||
+    key === 'business-launch' ||
+    key === 'life-planner' ||
+    key === 'research-studio' ||
+    key === 'dev-squad'
+  );
+}
+
 export function getExamplePrompt(
-  templateKey: 'dev-squad' | 'research-studio',
+  templateKey: BuiltinTemplateKey,
   locale: Locale
 ): string {
-  if (templateKey === 'dev-squad') {
-    return locale === 'es'
-      ? 'Diseñar e implementar un rate limiter tipo Token Bucket en TypeScript para proteger una API Next.js, con tests unitarios y casos borde.'
-      : 'Design and implement a Token Bucket rate limiter in TypeScript to protect a Next.js API route, including unit tests and edge cases.';
+  switch (templateKey) {
+    case 'creative-studio':
+      return locale === 'es'
+        ? 'Campaña semanal de lanzamiento en redes (Reels, TikTok y carrusel de Instagram) para una cafetería de especialidad de barrio.'
+        : 'Launch a 7-day social media campaign (Reels, TikTok, and Instagram carousel) for a neighborhood specialty coffee shop.';
+    case 'business-launch':
+      return locale === 'es'
+        ? 'Plan de lanzamiento de 30 días para un servicio semanal de viandas saludables a domicilio: propuesta de valor, precios y primeros 50 clientes.'
+        : '30-day launch plan for a weekly healthy meal-prep delivery service: value proposition, pricing tiers, and first 50 customers.';
+    case 'life-planner':
+      return locale === 'es'
+        ? 'Organizar un viaje de 5 días a Bariloche con presupuesto moderado: itinerario día por día, comidas recomendadas, gastos estimados y checklist de valija.'
+        : 'Plan a 5-day trip to Kyoto on a moderate budget: day-by-day itinerary, food spots, budget breakdown, and packing checklist.';
+    case 'research-studio':
+      return locale === 'es'
+        ? 'Armar un plan de estudio de 7 días con técnicas de memoria activa para aprobar un examen difícil sin estudiar a último momento.'
+        : 'Build a 7-day active-recall study plan and memory toolkit to ace a tough exam without last-minute cramming.';
+    case 'dev-squad':
+      return locale === 'es'
+        ? 'Diseñar e implementar un rate limiter tipo Token Bucket en TypeScript para proteger una API Next.js, con tests unitarios y casos borde.'
+        : 'Design and implement a Token Bucket rate limiter in TypeScript to protect a Next.js API route, including unit tests and edge cases.';
   }
-  return locale === 'es'
-    ? 'Quiero estudiar y dominar cómo funcionan los índices B-Tree vs Hash en PostgreSQL: cuándo usar cada uno, errores comunes y preguntas de práctica.'
-    : 'I want to study and master how B-Tree vs Hash indexes work in PostgreSQL: when to use each, common pitfalls, and practice questions.';
 }
 
 export function createSeededOffices(locale: Locale): OfficeConfig[] {
   const now = new Date().toISOString();
   const isEs = locale === 'es';
+
+  const creativeStudio: OfficeConfig = {
+    id: 'office-creative-studio',
+    name: isEs ? 'Estudio Creativo & Redes' : 'Creative & Social Studio',
+    description: isEs
+      ? 'Ideas virales, guiones de video corto y calendario listo para publicar.'
+      : 'Viral angles, short-form video scripts, and ready-to-publish content.',
+    templateKey: 'creative-studio',
+    defaultProvider: 'google',
+    defaultModel: PROVIDER_CATALOG.google.defaultModel,
+    createdAt: now,
+    updatedAt: now,
+    agents: [
+      {
+        id: 'cre-strategist',
+        name: isEs ? 'Lucía' : 'Chloe',
+        role: isEs ? 'Estratega de Contenido' : 'Content Strategist',
+        deskSlot: 0,
+        avatarId: 'rose',
+        order: 0,
+        requireApproval: false,
+        systemPrompt: isEs
+          ? 'Sos estratega de contenido digital. Definís público objetivo, 3 pilares editoriales y un calendario semanal claro con hooks atractivos. Formato Markdown directo.'
+          : 'You are a digital content strategist. Define the target audience, 3 editorial pillars, and a clear weekly calendar with strong hooks in concise Markdown.',
+      },
+      {
+        id: 'cre-writer',
+        name: isEs ? 'Martín' : 'Sam',
+        role: isEs ? 'Guionista & Copywriter' : 'Scriptwriter & Copy',
+        deskSlot: 1,
+        avatarId: 'amber',
+        order: 1,
+        requireApproval: true,
+        systemPrompt: isEs
+          ? 'Sos guionista y copywriter creativo. Con base en la estrategia, redactás 2 guiones cortos para Reels/TikTok (gancho, desarrollo, CTA) y 1 carrusel completo listo para diseñar.'
+          : 'You are a creative scriptwriter and copywriter. Turn the strategy into 2 short-form video scripts (hook, body, CTA) and 1 full Instagram carousel copy.',
+      },
+      {
+        id: 'cre-editor',
+        name: isEs ? 'Nina' : 'Zoe',
+        role: isEs ? 'Editora de Marca' : 'Brand Editor',
+        deskSlot: 2,
+        avatarId: 'violet',
+        order: 2,
+        requireApproval: false,
+        systemPrompt: isEs
+          ? 'Sos editora creativa. Pulís tono, claridad y ritmo del material anterior, agregás hashtags estratégicos, horarios sugeridos y métricas simples para medir resultados.'
+          : 'You are a brand editor. Polish tone, clarity, and pacing, add targeted hashtags, best posting times, and simple success metrics.',
+      },
+    ],
+  };
+
+  const businessLaunch: OfficeConfig = {
+    id: 'office-business-launch',
+    name: isEs ? 'Emprendimiento & Negocios' : 'Business & Startup Lab',
+    description: isEs
+      ? 'Propuesta de valor, precios claros y plan de acción para conseguir clientes.'
+      : 'Value proposition, clear pricing, and concrete action plan to win customers.',
+    templateKey: 'business-launch',
+    defaultProvider: 'google',
+    defaultModel: PROVIDER_CATALOG.google.defaultModel,
+    createdAt: now,
+    updatedAt: now,
+    agents: [
+      {
+        id: 'biz-analyst',
+        name: isEs ? 'Diego' : 'Marcus',
+        role: isEs ? 'Analista de Mercado' : 'Market Analyst',
+        deskSlot: 0,
+        avatarId: 'slate',
+        order: 0,
+        requireApproval: false,
+        systemPrompt: isEs
+          ? 'Sos analista de negocios práctico. Definís cliente ideal, problema principal que resuelve la idea, propuesta de valor en 1 frase y diferenciación frente a alternativas.'
+          : 'You are a practical business analyst. Define the ideal customer, core pain point, one-sentence value proposition, and key differentiation.',
+      },
+      {
+        id: 'biz-strategist',
+        name: isEs ? 'Carla' : 'Claire',
+        role: isEs ? 'Estratega Comercial' : 'Growth Strategist',
+        deskSlot: 1,
+        avatarId: 'cobalt',
+        order: 1,
+        requireApproval: true,
+        systemPrompt: isEs
+          ? 'Sos estratega comercial. Armás la estructura de precios/paquetes, canales de adquisición gratuitos o de bajo costo y mensaje de venta claro.'
+          : 'You are a commercial strategist. Design pricing tiers, zero/low-budget acquisition channels, and a persuasive sales pitch.',
+      },
+      {
+        id: 'biz-planner',
+        name: isEs ? 'Franco' : 'Leo',
+        role: isEs ? 'Planificador Operativo' : 'Operations Planner',
+        deskSlot: 2,
+        avatarId: 'emerald',
+        order: 2,
+        requireApproval: false,
+        systemPrompt: isEs
+          ? 'Sos director de operaciones. Convertís la estrategia en un plan concreto de 4 semanas, metas medibles y checklist de arranque sin tecnicismos innecesarios.'
+          : 'You are an operations planner. Turn the strategy into a concrete 4-week roadmap, weekly milestones, and launch checklist.',
+      },
+    ],
+  };
+
+  const lifePlanner: OfficeConfig = {
+    id: 'office-life-planner',
+    name: isEs ? 'Planificador Personal & Viajes' : 'Personal & Travel Planner',
+    description: isEs
+      ? 'Itinerarios de viaje, organización semanal y presupuestos sin estrés.'
+      : 'Stress-free travel itineraries, weekly routines, and practical budgets.',
+    templateKey: 'life-planner',
+    defaultProvider: 'google',
+    defaultModel: PROVIDER_CATALOG.google.defaultModel,
+    createdAt: now,
+    updatedAt: now,
+    agents: [
+      {
+        id: 'life-organizer',
+        name: isEs ? 'Sol' : 'Mia',
+        role: isEs ? 'Organizadora' : 'Organizer',
+        deskSlot: 0,
+        avatarId: 'amber',
+        order: 0,
+        requireApproval: false,
+        systemPrompt: isEs
+          ? 'Sos organizadora personal experta. Estructurás el objetivo día por día o bloque por bloque con tiempos realistas, traslados lógicos y pausas.'
+          : 'You are an expert personal organizer. Structure the goal day-by-day or block-by-block with realistic timing and smooth transitions.',
+      },
+      {
+        id: 'life-researcher',
+        name: isEs ? 'Julián' : 'Lucas',
+        role: isEs ? 'Recomendador Local' : 'Local Scout',
+        deskSlot: 1,
+        avatarId: 'emerald',
+        order: 1,
+        requireApproval: true,
+        systemPrompt: isEs
+          ? 'Sos guía curador. Sumás recomendaciones concretas (lugares imperdibles, opciones gastronómicas accesibles, horarios y tips prácticos para ahorrar tiempo).'
+          : 'You are a practical local scout. Enrich the itinerary with must-see spots, affordable food options, timing tips, and smart shortcuts.',
+      },
+      {
+        id: 'life-budget',
+        name: isEs ? 'Clara' : 'Hannah',
+        role: isEs ? 'Presupuesto & Checklist' : 'Budget & Checklist',
+        deskSlot: 2,
+        avatarId: 'rose',
+        order: 2,
+        requireApproval: false,
+        systemPrompt: isEs
+          ? 'Sos especialista en finanzas prácticas y preparación. Armás tabla de presupuesto estimado por rubro, formas de ahorrar y checklist final listo para tildar.'
+          : 'You are a practical budget planner. Create a category-by-category cost breakdown, savings tips, and a ready-to-check packing/prep list.',
+      },
+    ],
+  };
+
+  const researchStudio: OfficeConfig = {
+    id: 'office-research-studio',
+    name: isEs ? 'Estudio y Aprendizaje' : 'Study & Learning Lab',
+    description: isEs
+      ? 'Resúmenes claros, ejemplos fáciles y tarjetas para estudiar mejor.'
+      : 'Clear summaries, intuitive examples, and flashcards to learn faster.',
+    templateKey: 'research-studio',
+    defaultProvider: 'google',
+    defaultModel: PROVIDER_CATALOG.google.defaultModel,
+    createdAt: now,
+    updatedAt: now,
+    agents: [
+      {
+        id: 'res-researcher',
+        name: isEs ? 'Lucas' : 'Noah',
+        role: isEs ? 'Investigador' : 'Researcher',
+        deskSlot: 0,
+        avatarId: 'violet',
+        order: 0,
+        requireApproval: false,
+        systemPrompt: isEs
+          ? 'Sos un investigador didáctico. Desglosá el tema pedido en: 1) Mapa conceptual claro, 2) Bases previas necesarias, 3) Comparativas prácticas, 4) Preguntas clave para profundizar.'
+          : 'You are an approachable researcher. Break down the topic into: 1) Clear concept map, 2) Prerequisites, 3) Practical comparisons, 4) Key questions to explore.',
+      },
+      {
+        id: 'res-synthesizer',
+        name: isEs ? 'Camila' : 'Elena',
+        role: isEs ? 'Sintetizadora' : 'Synthesizer',
+        deskSlot: 1,
+        avatarId: 'rose',
+        order: 1,
+        requireApproval: true,
+        systemPrompt: isEs
+          ? 'Sos educadora experta en síntesis. Transformá la investigación previa en una guía amigable con explicaciones cotidianas, ejemplos concretos y errores comunes a evitar.'
+          : 'You are an educational synthesizer. Turn the prior research into a friendly study guide with everyday analogies, concrete examples, and common pitfalls.',
+      },
+      {
+        id: 'res-tutor',
+        name: isEs ? 'Tomás' : 'Owen',
+        role: isEs ? 'Tutor & Repaso' : 'Tutor & Coach',
+        deskSlot: 2,
+        avatarId: 'slate',
+        order: 2,
+        requireApproval: false,
+        systemPrompt: isEs
+          ? 'Sos tutor de práctica activa. Basado en la guía aprobada, generá 5 preguntas tipo flashcard con respuesta, 3 ejercicios prácticos y un plan corto de repaso.'
+          : 'You are an active-recall tutor. Based on the approved guide, generate 5 Q&A flashcards, 3 progressive exercises, and a short review schedule.',
+      },
+    ],
+  };
 
   const devSquad: OfficeConfig = {
     id: 'office-dev-squad',
@@ -72,58 +311,7 @@ export function createSeededOffices(locale: Locale): OfficeConfig[] {
     ],
   };
 
-  const researchStudio: OfficeConfig = {
-    id: 'office-research-studio',
-    name: isEs ? 'Estudio e Investigación' : 'Research Studio',
-    description: isEs
-      ? 'Investigación estructurada, guía de estudio clara y autoevaluación.'
-      : 'Structured research, clear study guide, and self-assessment.',
-    templateKey: 'research-studio',
-    defaultProvider: 'google',
-    defaultModel: PROVIDER_CATALOG.google.defaultModel,
-    createdAt: now,
-    updatedAt: now,
-    agents: [
-      {
-        id: 'res-researcher',
-        name: isEs ? 'Lucas' : 'Noah',
-        role: isEs ? 'Investigador' : 'Researcher',
-        deskSlot: 0,
-        avatarId: 'violet',
-        order: 0,
-        requireApproval: false,
-        systemPrompt: isEs
-          ? 'Sos un investigador técnico riguroso. Desglosá el tema pedido en: 1) Mapa conceptual y pilares clave, 2) Conceptos prerequisito, 3) Comparativas o trade-offs fundamentales, 4) Preguntas abiertas a profundizar. Formato Markdown claro.'
-          : 'You are a rigorous technical researcher. Break down the topic into: 1) Concept map and core pillars, 2) Prerequisites, 3) Key comparisons or trade-offs, 4) Open questions worth exploring. Clear Markdown format.',
-      },
-      {
-        id: 'res-synthesizer',
-        name: isEs ? 'Camila' : 'Elena',
-        role: isEs ? 'Sintetizadora' : 'Synthesizer',
-        deskSlot: 1,
-        avatarId: 'rose',
-        order: 1,
-        requireApproval: true,
-        systemPrompt: isEs
-          ? 'Sos una educadora experta en síntesis. Transformá la investigación previa en una guía de estudio clara y memorable: explicaciones intuitivas, ejemplos prácticos concretos, una tabla resumen y los 3 errores comunes que comete quien aprende este tema.'
-          : 'You are an expert educational synthesizer. Turn the prior research into a clear, memorable study guide: intuitive explanations, concrete practical examples, a quick reference table, and the top 3 misconceptions learners make.',
-      },
-      {
-        id: 'res-tutor',
-        name: isEs ? 'Tomás' : 'Owen',
-        role: isEs ? 'Tutor & Evaluador' : 'Tutor & Evaluator',
-        deskSlot: 2,
-        avatarId: 'slate',
-        order: 2,
-        requireApproval: false,
-        systemPrompt: isEs
-          ? 'Sos un tutor de práctica activa. Basado en la guía aprobada, generá: 1) 5 flashcards (Pregunta / Respuesta breve), 2) 3 ejercicios prácticos de dificultad progresiva con pista y solución, 3) Un mini plan de repaso de 15 minutos.'
-          : 'You are an active-recall tutor. Based on the approved guide, create: 1) 5 flashcards (Question / Concise Answer), 2) 3 progressive practical exercises with hints and solutions, 3) A concise 15-minute review plan.',
-      },
-    ],
-  };
-
-  return [devSquad, researchStudio];
+  return [creativeStudio, businessLaunch, lifePlanner, researchStudio, devSquad];
 }
 
 export function createNewAgentConfig(

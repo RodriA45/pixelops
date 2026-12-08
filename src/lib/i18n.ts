@@ -20,6 +20,7 @@ const es = {
   'topbar.analytics': 'Métricas',
   'topbar.sfxOn': 'Sonidos activos',
   'topbar.sfxOff': 'Sonidos silenciados',
+  'topbar.guide': 'Guía rápida',
   'topbar.hireAgent': 'Contratar agente',
   'topbar.hireShort': 'Agente',
   'topbar.menu': 'Opciones',
@@ -107,6 +108,9 @@ const es = {
   'keys.clearAll': 'Borrar todas',
   'keys.missingForReal': 'Para usar Modo Real cargá una API key para el proveedor configurado o cambiá a Modo Demo.',
   'keys.openSettings': 'Configurar API Keys',
+  'keys.freeBadge': 'Gratis sin tarjeta',
+  'keys.getFreeGemini': 'Obtener clave gratis en Google AI Studio',
+  'keys.geminiSteps': '1) Entrá a Google AI Studio con tu cuenta Google · 2) Tocá "Create API key" (nivel gratuito generoso) · 3) Pegala arriba y activá Modo Real.',
 
   'history.title': 'Historial de corridas',
   'history.subtitle': 'Últimas 20 corridas guardadas en este navegador.',
@@ -172,6 +176,14 @@ const es = {
   'analytics.recentMissions': 'Misiones recientes',
   'analytics.noRuns': 'Todavía no hay corridas registradas en esta oficina. Lanzá una misión para ver métricas reales.',
   'analytics.demoFreeNote': 'Modo Demo = $0.00 (estimado solo en Modo Real)',
+
+  'welcome.title': 'Bienvenida/o a PixelOps — Tu oficina 3D de agentes IA',
+  'welcome.subtitle': 'Elegí un equipo listo para usar (redes, emprendimientos, viajes, estudio o código). Podés probarlo al instante gratis y sin cuenta.',
+  'welcome.pickOffice': 'Elegí con qué oficina empezar hoy:',
+  'welcome.freeDemoNote': 'Modo Demo (100% gratis, ya listo): probá flujos completos y chat sin registrarte ni cargar tarjetas.',
+  'welcome.freeGeminiNote': 'Modo Real gratis: conectá tu clave gratuita de Google Gemini en segundos desde API Keys.',
+  'welcome.startBtn': 'Entrar a esta oficina',
+  'welcome.skipBtn': 'Explorar directo',
 } as const;
 
 export type I18nKey = keyof typeof es;
@@ -196,6 +208,7 @@ const en: Record<I18nKey, string> = {
   'topbar.analytics': 'Metrics',
   'topbar.sfxOn': 'Sound effects on',
   'topbar.sfxOff': 'Sound effects muted',
+  'topbar.guide': 'Quick guide',
   'topbar.hireAgent': 'Hire agent',
   'topbar.hireShort': 'Agent',
   'topbar.menu': 'Menu',
@@ -283,6 +296,9 @@ const en: Record<I18nKey, string> = {
   'keys.clearAll': 'Clear all',
   'keys.missingForReal': 'To use Real Mode, add an API key for the selected provider or switch to Demo Mode.',
   'keys.openSettings': 'Configure API Keys',
+  'keys.freeBadge': 'Free · No card needed',
+  'keys.getFreeGemini': 'Get a free key at Google AI Studio',
+  'keys.geminiSteps': '1) Open Google AI Studio with your Google account · 2) Click "Create API key" (generous free tier) · 3) Paste it above and switch to Real Mode.',
 
   'history.title': 'Run History',
   'history.subtitle': 'Last 20 workflow runs stored in this browser.',
@@ -348,6 +364,14 @@ const en: Record<I18nKey, string> = {
   'analytics.recentMissions': 'Recent missions',
   'analytics.noRuns': 'No workflow runs recorded for this office yet. Launch a mission to collect telemetry.',
   'analytics.demoFreeNote': 'Demo Mode = $0.00 (estimated on Real Mode runs)',
+
+  'welcome.title': 'Welcome to PixelOps — Your 3D AI Agent Office',
+  'welcome.subtitle': 'Pick a ready-made team (social content, startups, travel, study, or software). Try it instantly 100% free with zero sign-up.',
+  'welcome.pickOffice': 'Choose a starter office for today:',
+  'welcome.freeDemoNote': 'Demo Mode (100% free, instant): test full 3D workflows and 1-on-1 chat with zero keys.',
+  'welcome.freeGeminiNote': 'Free Real AI Mode: plug in a free Google Gemini key in 30 seconds under API Keys.',
+  'welcome.startBtn': 'Open this office',
+  'welcome.skipBtn': 'Skip & explore',
 };
 
 export const dictionaries: Record<Locale, Record<I18nKey, string>> = { es, en };
