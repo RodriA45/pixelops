@@ -8,7 +8,7 @@ Interactive 3D virtual office for orchestrating multi-step AI agent teams in the
 ![Vercel AI SDK](https://img.shields.io/badge/Vercel%20AI%20SDK-latest-000000?style=flat-square&logo=vercel)
 ![Demo Mode](https://img.shields.io/badge/Demo%20Mode-%240%20Free-16A34A?style=flat-square)
 
-[English](#english) | [Español](#espanol) | [Live Demo](https://pixelops.vercel.app) | [Deploy on Vercel](https://vercel.com/new/clone?repository-url=https://github.com/RodriA45/pixelops)
+[English](#english) | [Español](#espanol) | [Live Demo](https://pixelops-navy.vercel.app) | [Deploy on Vercel](https://vercel.com/new/clone?repository-url=https://github.com/RodriA45/pixelops)
 
 ---
 
